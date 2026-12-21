@@ -1,0 +1,1002 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.outlined.Backspace
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.SudokuRepository
+import com.example.data.UserSettings
+import com.example.engine.GameMode
+import com.example.engine.GridStyle
+import com.example.engine.SudokuHint
+import com.example.ui.components.SudokuBoard
+import com.example.ui.theme.AppThemeStyle
+import com.example.ui.theme.BodyFontFamily
+import com.example.ui.theme.LocalSudokuBoardColors
+import com.example.ui.theme.MonoFontFamily
+import com.example.viewmodel.GameUiState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GameScreen(
+    state: GameUiState,
+    settings: UserSettings,
+    onSetActive: (Boolean) -> Unit,
+    onNavigateBack: () -> Unit,
+    onCellTap: (Int) -> Unit,
+    onDigitTap: (Int) -> Unit,
+    onDigitLongPress: (Int) -> Unit,
+    onUndo: () -> Unit,
+    onErase: () -> Unit,
+    onToggleNotes: () -> Unit,
+    onAutoFillNotes: () -> Unit,
+    onTogglePin: () -> Unit,
+    onRequestHint: () -> Unit,
+    onRevealHintStepTwo: () -> Unit,
+    onApplyHint: () -> Unit,
+    onDismissHint: () -> Unit,
+    onTogglePause: () -> Unit,
+    onRestart: () -> Unit,
+    onPlayAnother: () -> Unit,
+    onSecondChance: () -> Unit,
+    onThemeChange: (AppThemeStyle) -> Unit,
+    onGridStyleChange: (GridStyle) -> Unit,
+    onToggleAutoClearNotes: (Boolean) -> Unit,
+    onToggleInstantCheck: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showQuickSettings by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onSetActive(true)
+        onDispose { onSetActive(false) }
+    }
+
+    BackHandler {
+        onNavigateBack()
+    }
+
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        if (state.isGenerating || state.puzzle == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    CircularProgressIndicator(strokeWidth = 3.dp)
+                    Text(
+                        text = stringResource(R.string.game_generating),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            return@Surface
+        }
+
+        val puzzle = state.puzzle
+        val boardColors = LocalSudokuBoardColors.current
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 560.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Top Bar
+                GameTopBar(
+                    modeName = puzzle.mode.displayName,
+                    difficultyName = puzzle.difficulty.displayName,
+                    isDaily = puzzle.dailyDateKey != null,
+                    mistakes = state.mistakes,
+                    mistakeLimitEnabled = settings.mistakeLimitEnabled && settings.instantMistakeCheck,
+                    elapsedSeconds = state.elapsedSeconds,
+                    showTimer = settings.showTimer,
+                    isPaused = state.isPaused,
+                    onBack = onNavigateBack,
+                    onTogglePause = onTogglePause,
+                    onOpenQuickSettings = { showQuickSettings = true }
+                )
+
+                // Main Board + Contextual Banner
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Contextual Banner: Educational Hint OR Killer Cage Helper OR Pin Status
+                    AnimatedVisibility(
+                        visible = state.activeHint != null,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        state.activeHint?.let { hint ->
+                            HintWalkthroughCard(
+                                hint = hint,
+                                step = state.hintStep,
+                                onReveal = onRevealHintStepTwo,
+                                onApply = onApplyHint,
+                                onDismiss = onDismissHint,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+                    }
+
+                    if (state.activeHint == null) {
+                        val selectedCage = state.selectedCage
+                        if (puzzle.mode == GameMode.KILLER && selectedCage != null) {
+                            val filledSum = selectedCage.cells.sumOf { state.currentBoard[it] }
+                            val emptyInCage = selectedCage.cells.count { state.currentBoard[it] == 0 }
+                            val remaining = selectedCage.sum - filledSum
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Cage Sum: ${selectedCage.sum} (${selectedCage.cells.size} cells)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (emptyInCage == 0) "Filled: $filledSum"
+                                        else "Need $remaining in $emptyInCage left",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (remaining < 0) boardColors.conflictText
+                                        else MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        } else if (state.isPinMode) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (state.pinnedDigit != null)
+                                            "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}"
+                                        else "Pin active: pick a digit below to lock it",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.PushPin,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // The 9x9 Board
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 460.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SudokuBoard(
+                            state = state,
+                            settings = settings,
+                            onCellTap = onCellTap
+                        )
+
+                        // Paused Overlay Card
+                        if (state.isPaused) {
+                            PausedOverlay(
+                                onResume = onTogglePause,
+                                onRestart = onRestart
+                            )
+                        }
+                    }
+                }
+
+                // Bottom Controls: Tool Bar + Auto Notes + Number Keypad
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GameActionToolbar(
+                        canUndo = state.canUndo,
+                        isNotesMode = state.isNotesMode,
+                        isPinMode = state.isPinMode,
+                        onUndo = onUndo,
+                        onErase = onErase,
+                        onToggleNotes = onToggleNotes,
+                        onAutoFillNotes = onAutoFillNotes,
+                        onTogglePin = onTogglePin,
+                        onRequestHint = onRequestHint
+                    )
+
+                    NumberKeypad(
+                        remainingCounts = state.remainingCounts,
+                        showRemaining = settings.showRemainingCounts,
+                        pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
+                        isNotesMode = state.isNotesMode,
+                        onDigitTap = onDigitTap,
+                        onDigitLongPress = onDigitLongPress
+                    )
+                }
+            }
+        }
+
+        // Victory Dialog
+        if (state.isCompleted) {
+            VictoryDialog(
+                modeName = puzzle.mode.displayName,
+                difficultyName = puzzle.difficulty.displayName,
+                elapsedSeconds = state.elapsedSeconds,
+                mistakes = state.mistakes,
+                hintsUsed = state.hintsUsed,
+                isNewBest = state.isNewPersonalBest,
+                onPlayAnother = onPlayAnother,
+                onGoHome = onNavigateBack
+            )
+        }
+
+        // Game Over (3-Mistakes) Dialog
+        if (state.isGameOver) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text(stringResource(R.string.game_over_title)) },
+                text = { Text(stringResource(R.string.game_over_subtitle)) },
+                confirmButton = {
+                    Button(onClick = onSecondChance) {
+                        Text(stringResource(R.string.game_over_continue))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onRestart) {
+                        Text(stringResource(R.string.action_restart))
+                    }
+                }
+            )
+        }
+
+        // Quick In-Game Settings Bottom Sheet
+        if (showQuickSettings) {
+            ModalBottomSheet(onDismissRequest = { showQuickSettings = false }) {
+                QuickInGameSettingsSheet(
+                    settings = settings,
+                    onThemeChange = onThemeChange,
+                    onGridStyleChange = onGridStyleChange,
+                    onToggleAutoClearNotes = onToggleAutoClearNotes,
+                    onToggleInstantCheck = onToggleInstantCheck,
+                    onRestart = {
+                        showQuickSettings = false
+                        onRestart()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameTopBar(
+    modeName: String,
+    difficultyName: String,
+    isDaily: Boolean,
+    mistakes: Int,
+    mistakeLimitEnabled: Boolean,
+    elapsedSeconds: Int,
+    showTimer: Boolean,
+    isPaused: Boolean,
+    onBack: () -> Unit,
+    onTogglePause: () -> Unit,
+    onOpenQuickSettings: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("game_back_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back)
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = if (isDaily) "Daily · $modeName" else modeName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = difficultyName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onTogglePause,
+                    modifier = Modifier.testTag("game_pause_button")
+                ) {
+                    Icon(
+                        imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = stringResource(
+                            if (isPaused) R.string.action_resume else R.string.action_pause
+                        )
+                    )
+                }
+                IconButton(
+                    onClick = onOpenQuickSettings,
+                    modifier = Modifier.testTag("game_quick_settings_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = stringResource(R.string.action_settings)
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val mistakesText = if (mistakeLimitEnabled) "Mistakes: $mistakes/3" else "Mistakes: $mistakes"
+            Text(
+                text = mistakesText,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                color = if (mistakes > 0) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (showTimer) {
+                Text(
+                    text = SudokuRepository.formatDuration(elapsedSeconds),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("game_timer_text")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HintWalkthroughCard(
+    hint: SudokuHint,
+    step: Int,
+    onReveal: () -> Unit,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val boardColors = LocalSudokuBoardColors.current
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("hint_walkthrough_card"),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        border = BorderStroke(1.2.dp, boardColors.hintAccent.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = boardColors.hintAccent.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = "${hint.techniqueName} · Step $step/2",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = boardColors.hintAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.action_dismiss),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = if (step == 1) hint.stepOneExplanation else hint.stepTwoExplanation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (step == 1) {
+                    TextButton(
+                        onClick = onReveal,
+                        modifier = Modifier.testTag("hint_reveal_button")
+                    ) {
+                        Text(stringResource(R.string.action_next_step))
+                    }
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                FilledTonalButton(
+                    onClick = onApply,
+                    modifier = Modifier.testTag("hint_apply_button"),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.action_apply_hint))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PausedOverlay(
+    onResume: () -> Unit,
+    onRestart: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.game_paused_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.game_paused_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = onResume,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.action_resume))
+            }
+            OutlinedButton(
+                onClick = onRestart,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.action_restart))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameActionToolbar(
+    canUndo: Boolean,
+    isNotesMode: Boolean,
+    isPinMode: Boolean,
+    onUndo: () -> Unit,
+    onErase: () -> Unit,
+    onToggleNotes: () -> Unit,
+    onAutoFillNotes: () -> Unit,
+    onTogglePin: () -> Unit,
+    onRequestHint: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        ToolActionButton(
+            icon = Icons.AutoMirrored.Rounded.Undo,
+            label = stringResource(R.string.action_undo),
+            enabled = canUndo,
+            active = false,
+            onClick = onUndo,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("tool_undo_button")
+        )
+        ToolActionButton(
+            icon = Icons.Outlined.Backspace,
+            label = stringResource(R.string.action_erase),
+            enabled = true,
+            active = false,
+            onClick = onErase,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("tool_erase_button")
+        )
+        ToolActionButton(
+            icon = if (isNotesMode) Icons.Rounded.Edit else Icons.Outlined.Edit,
+            label = stringResource(R.string.action_notes),
+            enabled = true,
+            active = isNotesMode,
+            onClick = onToggleNotes,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("tool_notes_button")
+        )
+        ToolActionButton(
+            icon = Icons.Rounded.AutoFixHigh,
+            label = "Auto",
+            enabled = true,
+            active = false,
+            onClick = onAutoFillNotes,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("tool_auto_notes_button")
+        )
+        ToolActionButton(
+            icon = if (isPinMode) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+            label = stringResource(R.string.action_pin),
+            enabled = true,
+            active = isPinMode,
+            onClick = onTogglePin,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("tool_pin_button")
+        )
+        ToolActionButton(
+            icon = Icons.Outlined.Lightbulb,
+            label = stringResource(R.string.action_hint),
+            enabled = true,
+            active = false,
+            onClick = onRequestHint,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("tool_hint_button")
+        )
+    }
+}
+
+@Composable
+private fun ToolActionButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = when {
+        active -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val contentColor = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+        active -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        modifier = modifier
+            .padding(horizontal = 2.dp)
+            .height(54.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = BodyFontFamily,
+                    fontSize = 10.sp
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NumberKeypad(
+    remainingCounts: Map<Int, Int>,
+    showRemaining: Boolean,
+    pinnedDigit: Int?,
+    isNotesMode: Boolean,
+    onDigitTap: (Int) -> Unit,
+    onDigitLongPress: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        for (digit in 1..9) {
+            val remaining = remainingCounts[digit] ?: 0
+            val isCompleted = remaining == 0
+            val isPinned = pinnedDigit == digit
+            val bgColor = when {
+                isPinned -> MaterialTheme.colorScheme.primary
+                isCompleted -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.surfaceContainerLowest
+            }
+            val digitColor = when {
+                isPinned -> MaterialTheme.colorScheme.onPrimary
+                isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                isNotesMode -> MaterialTheme.colorScheme.secondary
+                else -> MaterialTheme.colorScheme.primary
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = bgColor,
+                border = BorderStroke(
+                    width = if (isPinned) 1.5.dp else 1.dp,
+                    color = if (isPinned) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(60.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .combinedClickable(
+                        onClick = { onDigitTap(digit) },
+                        onLongClick = { onDigitLongPress(digit) }
+                    )
+                    .testTag("keypad_digit_$digit")
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = digit.toString(),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = digitColor
+                    )
+                    if (showRemaining) {
+                        Text(
+                            text = if (isCompleted) "✓" else remaining.toString(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = if (isPinned) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = if (isCompleted) 0.45f else 0.78f
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VictoryDialog(
+    modeName: String,
+    difficultyName: String,
+    elapsedSeconds: Int,
+    mistakes: Int,
+    hintsUsed: Int,
+    isNewBest: Boolean,
+    onPlayAnother: () -> Unit,
+    onGoHome: () -> Unit
+) {
+    val boardColors = LocalSudokuBoardColors.current
+    AlertDialog(
+        onDismissRequest = onGoHome,
+        title = null,
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(96.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_daily_banner_1797165067834),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        alpha = 0.45f
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(boardColors.goldAccent.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = "Victory Trophy",
+                            tint = boardColors.goldAccent,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.game_victory_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "$modeName · $difficultyName",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                if (isNewBest) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.game_victory_new_best),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    VictoryMetric("Time", SudokuRepository.formatDuration(elapsedSeconds))
+                    VictoryMetric("Mistakes", mistakes.toString())
+                    VictoryMetric("Hints", hintsUsed.toString())
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onPlayAnother,
+                modifier = Modifier.testTag("victory_play_again_button")
+            ) {
+                Text(stringResource(R.string.action_new_game))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onGoHome) {
+                Text(stringResource(R.string.nav_play))
+            }
+        }
+    )
+}
+
+@Composable
+private fun VictoryMetric(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun QuickInGameSettingsSheet(
+    settings: UserSettings,
+    onThemeChange: (AppThemeStyle) -> Unit,
+    onGridStyleChange: (GridStyle) -> Unit,
+    onToggleAutoClearNotes: (Boolean) -> Unit,
+    onToggleInstantCheck: (Boolean) -> Unit,
+    onRestart: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = "Quick Board Settings",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        ThemeSwatchRow(
+            selectedTheme = settings.themeStyle,
+            onSelectTheme = onThemeChange
+        )
+        GridStylePicker(
+            selected = settings.gridStyle,
+            onSelect = onGridStyleChange
+        )
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_auto_clear_notes),
+            checked = settings.autoClearNotes,
+            onCheckedChange = onToggleAutoClearNotes
+        )
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_check_mistakes),
+            checked = settings.instantMistakeCheck,
+            onCheckedChange = onToggleInstantCheck
+        )
+        OutlinedButton(
+            onClick = onRestart,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Icon(Icons.Rounded.Refresh, contentDescription = null)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.action_restart))
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
