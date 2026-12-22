@@ -1,0 +1,5 @@
+Initial release of Sudoku Pure:
+- Classic, Killer, and Greater Than Sudoku modes
+- Seven difficulty levels and daily challenges
+- Step-by-step educational hints and solving techniques
+- Custom themes, grid styles, and local statistics
