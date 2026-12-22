@@ -4,6 +4,14 @@ Zen Sudoku Daily Puzzles is a distraction-free Android Sudoku app. It supports C
 
 The app includes daily challenges, step-by-step hints, custom themes, and local progress storage with Room and DataStore.
 
+## Download and Install
+
+You can download the signed APK from [GitHub Releases](https://github.com/st93kl/Sudoku-Pure/releases).
+
+1. Open the [Releases](https://github.com/st93kl/Sudoku-Pure/releases) page on your Android device.
+2. Download `app-release.apk` from the latest release.
+3. Open the downloaded file to install the app.
+
 ## Requirements
 
 - Android SDK Platform 36 (`minSdk` 24, `targetSdk` 36)
@@ -48,19 +56,28 @@ The app includes daily challenges, step-by-step hints, custom themes, and local 
 5. Find the signed APK at `app/build/outputs/apk/release/app-release.apk`.
 
 > [!IMPORTANT]
-> Never commit `my-upload-key.jks`, `debug.keystore`, `.env`, or `local.properties`. All four are listed in `.gitignore`.
+> Never commit `my-upload-key.jks`, `debug.keystore`, `.env`, or `local.properties`. The `.gitignore` file lists all four files.
 
-## GitHub Actions and F-Droid Notes
+## GitHub Release Workflow
 
-The workflow in `.github/workflows/release.yml` runs on tags that start with `v` (such as `v1.0`). It runs unit tests, builds the release APK, and publishes a GitHub Release.
+This project distributes releases only through GitHub Releases. The workflow in `.github/workflows/release.yml` runs when you push a Git tag that starts with `v` (for example, `v1.0`).
 
-To enable release signing in GitHub Actions, add three repository secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD`.
+The workflow performs these steps:
 
-Official F-Droid builds apps from source instead of using pre-built APKs from GitHub Actions. Keep these points in mind when you prepare an F-Droid submission:
+1. Check out the repository and set up JDK 21 and Gradle.
+2. Run the unit tests with `./gradlew testDebugUnitTest --no-daemon`.
+3. Decode the `KEYSTORE_BASE64` secret into `my-upload-key.jks`.
+4. Build the signed release APK with `./gradlew assembleRelease --no-daemon`.
+5. Delete the temporary keystore file after the build finishes.
+6. Publish a GitHub Release with `app/build/outputs/apk/release/app-release.apk` and generated release notes.
 
-- `app/build.gradle.kts` applies the release signing config only when `STORE_PASSWORD` is set, so F-Droid can build without your keystore.
-- `app/build.gradle.kts` sets `dependenciesInfo { includeInApk = false }` to omit encrypted dependency metadata.
-- Match each Git tag (for example, `v1.0`) to `versionName` in `app/build.gradle.kts`, and add store text and screenshots under `fastlane/metadata/android/en-US/`.
+Before you trigger a release, add these repository secrets in GitHub:
+
+- `KEYSTORE_BASE64`: Base64-encoded contents of `my-upload-key.jks`
+- `STORE_PASSWORD`: Password for the release keystore
+- `KEY_PASSWORD`: Password for the `upload` key alias
+
+Match each Git tag (for example, `v1.0`) to `versionName` in `app/build.gradle.kts`.
 
 ## License
 
