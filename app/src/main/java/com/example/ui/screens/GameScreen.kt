@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.Backspace
 import androidx.compose.material.icons.outlined.Edit
@@ -88,6 +89,7 @@ import com.example.engine.BoardUtils
 import com.example.engine.GameMode
 import com.example.engine.GridStyle
 import com.example.engine.SudokuHint
+import com.example.engine.TechniqueCatalog
 import com.example.ui.components.SudokuBoard
 import com.example.ui.theme.AppThemeStyle
 import com.example.ui.theme.BodyFontFamily
@@ -107,6 +109,7 @@ fun GameScreen(
     onDigitTap: (Int) -> Unit,
     onDigitLongPress: (Int) -> Unit,
     onUndo: () -> Unit,
+    onRedo: () -> Unit = {},
     onErase: () -> Unit,
     onToggleNotes: () -> Unit,
     onAutoFillNotes: () -> Unit,
@@ -124,6 +127,7 @@ fun GameScreen(
     onToggleAutoClearNotes: (Boolean) -> Unit,
     onToggleInstantCheck: (Boolean) -> Unit,
     onToggleCloseNotesOnInsert: (Boolean) -> Unit = {},
+    onLearnTechnique: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showQuickSettings by remember { mutableStateOf(false) }
@@ -217,6 +221,7 @@ fun GameScreen(
                                 onReveal = onRevealHintStepTwo,
                                 onApply = onApplyHint,
                                 onDismiss = onDismissHint,
+                                onLearnTechnique = onLearnTechnique,
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
@@ -327,9 +332,11 @@ fun GameScreen(
                 ) {
                     GameActionToolbar(
                         canUndo = state.canUndo,
+                        canRedo = state.canRedo,
                         isNotesMode = state.isNotesMode,
                         isPinMode = state.isPinMode,
                         onUndo = onUndo,
+                        onRedo = onRedo,
                         onErase = onErase,
                         onToggleNotes = onToggleNotes,
                         onAutoFillNotes = onAutoFillNotes,
@@ -514,6 +521,7 @@ private fun HintWalkthroughCard(
     onReveal: () -> Unit,
     onApply: () -> Unit,
     onDismiss: () -> Unit,
+    onLearnTechnique: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val boardColors = LocalSudokuBoardColors.current
@@ -565,32 +573,48 @@ private fun HintWalkthroughCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            val lessonId = TechniqueCatalog.lessonIdForHint(hint.techniqueName)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (step == 1) {
+                if (lessonId != null) {
                     TextButton(
-                        onClick = onReveal,
-                        modifier = Modifier.testTag("hint_reveal_button")
+                        onClick = { onLearnTechnique(lessonId) },
+                        modifier = Modifier.testTag("hint_learn_button")
                     ) {
-                        Text(stringResource(R.string.action_next_step))
+                        Text(stringResource(R.string.action_learn_this))
                     }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
                 }
-                Spacer(modifier = Modifier.width(4.dp))
-                FilledTonalButton(
-                    onClick = onApply,
-                    modifier = Modifier.testTag("hint_apply_button"),
-                    shape = RoundedCornerShape(10.dp)
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    if (step == 1) {
+                        TextButton(
+                            onClick = onReveal,
+                            modifier = Modifier.testTag("hint_reveal_button")
+                        ) {
+                            Text(stringResource(R.string.action_next_step))
+                        }
+                    }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_apply_hint))
+                    FilledTonalButton(
+                        onClick = onApply,
+                        modifier = Modifier.testTag("hint_apply_button"),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_apply_hint))
+                    }
                 }
             }
         }
@@ -653,9 +677,11 @@ private fun PausedOverlay(
 @Composable
 private fun GameActionToolbar(
     canUndo: Boolean,
+    canRedo: Boolean,
     isNotesMode: Boolean,
     isPinMode: Boolean,
     onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onErase: () -> Unit,
     onToggleNotes: () -> Unit,
     onAutoFillNotes: () -> Unit,
@@ -675,6 +701,16 @@ private fun GameActionToolbar(
             modifier = Modifier
                 .weight(1f)
                 .testTag("tool_undo_button")
+        )
+        ToolActionButton(
+            icon = Icons.AutoMirrored.Rounded.Redo,
+            label = stringResource(R.string.action_redo),
+            enabled = canRedo,
+            active = false,
+            onClick = onRedo,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("tool_redo_button")
         )
         ToolActionButton(
             icon = Icons.Outlined.Backspace,

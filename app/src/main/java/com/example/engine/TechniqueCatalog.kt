@@ -15,6 +15,21 @@ data class TechniqueLesson(
 object TechniqueCatalog {
     val lessons: List<TechniqueLesson> = listOf(
         TechniqueLesson(
+            id = "full_house",
+            title = "Full House",
+            tier = "Beginner",
+            modeBadge = "Classic",
+            summary = "When eight cells in a single row, column, or 3×3 box are already filled, the last empty cell takes the missing digit.",
+            steps = listOf(
+                "Scan rows, columns, and boxes that only have one empty square left.",
+                "Count 1 through 9 across the eight filled squares in that unit.",
+                "Place the single missing digit into the remaining square."
+            ),
+            miniGrid = listOf("5", "8", "1", "2", "9", "4", "6", "?", "3"),
+            targetIndex = 7,
+            highlightIndices = setOf(0, 1, 2, 3, 4, 5, 6, 8)
+        ),
+        TechniqueLesson(
             id = "naked_single",
             title = "Naked Single",
             tier = "Beginner",
@@ -75,6 +90,36 @@ object TechniqueCatalog {
             highlightIndices = setOf(0, 2)
         ),
         TechniqueLesson(
+            id = "box_line_reduction",
+            title = "Box/Line Reduction",
+            tier = "Intermediate",
+            modeBadge = "Classic",
+            summary = "When every candidate for a digit in a row or column falls inside one 3×3 box, that digit cannot appear elsewhere in that box.",
+            steps = listOf(
+                "Pick a digit and scan a row or column for its pencil marks.",
+                "Check if all of those marks sit inside the same 3×3 box.",
+                "Remove that digit from all other cells in that 3×3 box."
+            ),
+            miniGrid = listOf("2", "2", "·", "×", "×", "×", "×", "×", "×"),
+            targetIndex = 0,
+            highlightIndices = setOf(0, 1, 3, 4, 5, 6, 7, 8)
+        ),
+        TechniqueLesson(
+            id = "hidden_pair",
+            title = "Hidden Pair",
+            tier = "Intermediate",
+            modeBadge = "Classic",
+            summary = "When two digits appear as candidates in only the same two cells of a unit, all other candidates in those two cells can be removed.",
+            steps = listOf(
+                "Scan a row, column, or box for two digits that each appear in only two cells.",
+                "Verify that both digits occupy the exact same two cells.",
+                "Erase every other pencil note from those two cells."
+            ),
+            miniGrid = listOf("27", "·", "·", "·", "27", "·", "·", "·", "·"),
+            targetIndex = 0,
+            highlightIndices = setOf(0, 4)
+        ),
+        TechniqueLesson(
             id = "x_wing",
             title = "X-Wing",
             tier = "Advanced",
@@ -88,6 +133,36 @@ object TechniqueCatalog {
             miniGrid = listOf("6", "·", "6", "·", "·", "·", "6", "·", "6"),
             targetIndex = 0,
             highlightIndices = setOf(0, 2, 6, 8)
+        ),
+        TechniqueLesson(
+            id = "y_wing",
+            title = "Y-Wing",
+            tier = "Advanced",
+            modeBadge = "Classic",
+            summary = "A pivot cell with candidates {A, B} linked to pincers {A, C} and {B, C} forces C into one of the pincers, eliminating C from shared peers.",
+            steps = listOf(
+                "Find a bi-value pivot cell {A, B} that sees two bi-value pincers {A, C} and {B, C}.",
+                "Notice that whichever digit the pivot takes, one pincer must become C.",
+                "Remove candidate C from any cell that sees both pincers."
+            ),
+            miniGrid = listOf("12", "·", "13", "·", "·", "·", "23", "·", "×"),
+            targetIndex = 0,
+            highlightIndices = setOf(2, 6, 8)
+        ),
+        TechniqueLesson(
+            id = "swordfish",
+            title = "Swordfish",
+            tier = "Advanced",
+            modeBadge = "Classic",
+            summary = "Three rows where a digit's candidates sit within the exact same three columns eliminate that digit from all other rows in those columns.",
+            steps = listOf(
+                "Find three rows where a candidate digit appears in two or three cells.",
+                "Check that all those candidates align into the same three columns.",
+                "Remove that digit from all other cells in those three columns."
+            ),
+            miniGrid = listOf("4", "4", "·", "·", "4", "4", "4", "·", "4"),
+            targetIndex = 0,
+            highlightIndices = setOf(0, 1, 4, 5, 6, 8)
         ),
         TechniqueLesson(
             id = "killer_rule_45",
@@ -105,6 +180,21 @@ object TechniqueCatalog {
             highlightIndices = setOf(0, 1, 2)
         ),
         TechniqueLesson(
+            id = "killer_innies_outies",
+            title = "Innies & Outies",
+            tier = "Killer",
+            modeBadge = "Killer",
+            summary = "Use the Rule of 45 to find a single cell sticking into or out of a 3×3 box, row, or column.",
+            steps = listOf(
+                "Add the totals of all cages that sit completely inside a 3×3 box plus one overhanging cage.",
+                "Subtract 45 from that total to get the exact value of the single outie cell.",
+                "For an innie, subtract the inner cages' sum from 45 to solve the single remaining cell."
+            ),
+            miniGrid = listOf("12", "·", "·", "15", "·", "·", "22", "·", "4"),
+            targetIndex = 8,
+            highlightIndices = setOf(0, 3, 6)
+        ),
+        TechniqueLesson(
             id = "greater_than_chains",
             title = "Inequality Chains",
             tier = "Greater Than",
@@ -118,6 +208,58 @@ object TechniqueCatalog {
             miniGrid = listOf("9", ">", "7", "∨", "·", "∨", "5", ">", "2"),
             targetIndex = 0,
             highlightIndices = setOf(0, 2, 6, 8)
+        ),
+        TechniqueLesson(
+            id = "greater_than_bounds",
+            title = "Mid-Chain Bounds",
+            tier = "Greater Than",
+            modeBadge = "Greater",
+            summary = "In any inequality chain A > B > C, inner cells cannot hold extreme digits 1 or 9, which quickly narrows pencil notes.",
+            steps = listOf(
+                "Count how many cells sit below a cell in a chain to find its minimum possible digit.",
+                "Count how many cells sit above a cell in a chain to find its maximum possible digit.",
+                "Remove impossible low or high candidates before solving the box."
+            ),
+            miniGrid = listOf("7", ">", "5", "·", "∨", "·", "·", "3", "·"),
+            targetIndex = 2,
+            highlightIndices = setOf(0, 2, 7)
         )
     )
+
+    val filterTiers: List<String> = listOf(
+        "All", "Beginner", "Intermediate", "Advanced", "Killer", "Greater Than"
+    )
+
+    fun lessonIdForHint(techniqueName: String): String? = when {
+        techniqueName.startsWith("Hidden Single") -> "hidden_single"
+        techniqueName == "Naked Single" -> "naked_single"
+        techniqueName == "Pointing Pair" -> "pointing_pair"
+        techniqueName == "Naked Pair" -> "naked_pair"
+        techniqueName == "Killer Cage Sum" -> "killer_rule_45"
+        techniqueName == "Inequality Squeeze" -> "greater_than_chains"
+        else -> null
+    }
+
+    fun killerCombinations(cageSize: Int, targetSum: Int): List<List<Int>> {
+        if (cageSize !in 2..4) return emptyList()
+        val results = mutableListOf<List<Int>>()
+        fun backtrack(start: Int, remainingSum: Int, current: MutableList<Int>) {
+            if (current.size == cageSize) {
+                if (remainingSum == 0) results.add(current.toList())
+                return
+            }
+            val slotsLeft = cageSize - current.size
+            for (d in start..9) {
+                if (d > remainingSum) break
+                val minPossible = (0 until slotsLeft).sumOf { d + it }
+                val maxPossible = (0 until slotsLeft).sumOf { 9 - it }
+                if (remainingSum < minPossible || remainingSum > maxPossible) continue
+                current.add(d)
+                backtrack(d + 1, remainingSum - d, current)
+                current.removeAt(current.lastIndex)
+            }
+        }
+        backtrack(1, targetSum, mutableListOf())
+        return results
+    }
 }

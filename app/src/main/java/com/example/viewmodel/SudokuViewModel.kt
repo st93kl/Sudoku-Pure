@@ -16,6 +16,7 @@ import com.example.engine.SudokuGenerator
 import com.example.engine.SudokuHint
 import com.example.engine.SudokuHintEngine
 import com.example.engine.SudokuPuzzle
+import com.example.engine.TechniqueCatalog
 import com.example.ui.theme.AppThemeStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,9 +55,16 @@ data class GameUiState(
     val isNewPersonalBest: Boolean = false,
     val isGenerating: Boolean = false,
     val undoStack: List<BoardSnapshot> = emptyList(),
+    val redoStack: List<BoardSnapshot> = emptyList(),
     val conflictCells: Set<Int> = emptySet()
 ) {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
+
+    fun captureSnapshot(): BoardSnapshot = BoardSnapshot(
+        board = currentBoard.toList(),
+        notes = notes.map { it.toSet() }
+    )
 
     val remainingCounts: Map<Int, Int>
         get() {
@@ -258,7 +266,7 @@ class SudokuViewModel(
         if (cell !in 0..80 || digit !in 1..9) return
         if (puzzle.initialBoard[cell] != 0 || state.currentBoard[cell] != 0) return
 
-        val snapshot = BoardSnapshot(state.currentBoard, state.notes)
+        val snapshot = state.captureSnapshot()
         val nextNotes = state.notes.toMutableList()
         val existing = nextNotes[cell]
         nextNotes[cell] = if (digit in existing) existing - digit else existing + digit
@@ -267,6 +275,7 @@ class SudokuViewModel(
                 selectedCell = cell,
                 notes = nextNotes,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
+                redoStack = emptyList(),
                 activeHint = null
             )
         }
@@ -285,7 +294,7 @@ class SudokuViewModel(
             cages = puzzle.cages,
             inequalities = puzzle.inequalities
         )
-        val snapshot = BoardSnapshot(state.currentBoard, state.notes)
+        val snapshot = state.captureSnapshot()
         val updatedNotes = List(81) { i ->
             if (state.currentBoard[i] == 0) candidates[i] else emptySet()
         }
@@ -293,6 +302,7 @@ class SudokuViewModel(
             it.copy(
                 notes = updatedNotes,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
+                redoStack = emptyList(),
                 activeHint = null
             )
         }
@@ -307,7 +317,7 @@ class SudokuViewModel(
         if (puzzle.initialBoard[cell] != 0) return
         if (state.currentBoard[cell] == 0 && state.notes[cell].isEmpty()) return
 
-        val snapshot = BoardSnapshot(state.currentBoard, state.notes)
+        val snapshot = state.captureSnapshot()
         val nextBoard = state.currentBoard.toMutableList().apply { this[cell] = 0 }
         val nextNotes = state.notes.toMutableList().apply { this[cell] = emptySet() }
         val conflicts = computeConflictCells(nextBoard, puzzle, settings.value.instantMistakeCheck)
@@ -317,6 +327,7 @@ class SudokuViewModel(
                 currentBoard = nextBoard,
                 notes = nextNotes,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
+                redoStack = emptyList(),
                 conflictCells = conflicts,
                 activeHint = null
             )
@@ -329,6 +340,7 @@ class SudokuViewModel(
         val puzzle = state.puzzle ?: return
         if (state.undoStack.isEmpty() || state.isPaused || state.isCompleted || state.isGameOver) return
 
+        val currentSnapshot = state.captureSnapshot()
         val previous = state.undoStack.last()
         val conflicts = computeConflictCells(previous.board, puzzle, settings.value.instantMistakeCheck)
         _gameState.update {
@@ -336,11 +348,33 @@ class SudokuViewModel(
                 currentBoard = previous.board,
                 notes = previous.notes,
                 undoStack = it.undoStack.dropLast(1),
+                redoStack = (it.redoStack + currentSnapshot).takeLast(50),
                 conflictCells = conflicts,
                 activeHint = null
             )
         }
         persistCurrentGame()
+    }
+
+    fun redo() {
+        val state = _gameState.value
+        val puzzle = state.puzzle ?: return
+        if (state.redoStack.isEmpty() || state.isPaused || state.isCompleted || state.isGameOver) return
+
+        val currentSnapshot = state.captureSnapshot()
+        val next = state.redoStack.last()
+        val conflicts = computeConflictCells(next.board, puzzle, settings.value.instantMistakeCheck)
+        _gameState.update {
+            it.copy(
+                currentBoard = next.board,
+                notes = next.notes,
+                undoStack = (it.undoStack + currentSnapshot).takeLast(50),
+                redoStack = it.redoStack.dropLast(1),
+                conflictCells = conflicts,
+                activeHint = null
+            )
+        }
+        checkVictoryOrSave()
     }
 
     fun requestHint() {
@@ -384,7 +418,7 @@ class SudokuViewModel(
         val puzzle = state.puzzle ?: return
 
         if (hint.suggestedDigit in 1..9) {
-            val snapshot = BoardSnapshot(state.currentBoard, state.notes)
+            val snapshot = state.captureSnapshot()
             val nextBoard = state.currentBoard.toMutableList()
             nextBoard[hint.targetCell] = hint.suggestedDigit
 
@@ -403,6 +437,7 @@ class SudokuViewModel(
                     currentBoard = nextBoard,
                     notes = nextNotes,
                     undoStack = (it.undoStack + snapshot).takeLast(50),
+                    redoStack = emptyList(),
                     hintsUsed = it.hintsUsed + 1,
                     activeHint = null,
                     hintStep = 1,
@@ -410,9 +445,12 @@ class SudokuViewModel(
                     conflictCells = conflicts
                 )
             }
+            TechniqueCatalog.lessonIdForHint(hint.techniqueName)?.let { lessonId ->
+                recordTechniquePractice(lessonId)
+            }
             checkVictoryOrSave()
         } else if (hint.eliminateCandidates.isNotEmpty()) {
-            val snapshot = BoardSnapshot(state.currentBoard, state.notes)
+            val snapshot = state.captureSnapshot()
             val nextNotes = state.notes.toMutableList()
             for ((cellIdx, toRemove) in hint.eliminateCandidates) {
                 nextNotes[cellIdx] = nextNotes[cellIdx] - toRemove
@@ -421,10 +459,14 @@ class SudokuViewModel(
                 it.copy(
                     notes = nextNotes,
                     undoStack = (it.undoStack + snapshot).takeLast(50),
+                    redoStack = emptyList(),
                     hintsUsed = it.hintsUsed + 1,
                     activeHint = null,
                     hintStep = 1
                 )
+            }
+            TechniqueCatalog.lessonIdForHint(hint.techniqueName)?.let { lessonId ->
+                recordTechniquePractice(lessonId)
             }
             persistCurrentGame()
         }
@@ -473,6 +515,7 @@ class SudokuViewModel(
     fun setMistakeLimitEnabled(enabled: Boolean) = viewModelScope.launch { repository.preferences.setMistakeLimitEnabled(enabled) }
     fun setShowTimer(enabled: Boolean) = viewModelScope.launch { repository.preferences.setShowTimer(enabled) }
     fun setCloseNotesPopupOnInsert(enabled: Boolean) = viewModelScope.launch { repository.preferences.setCloseNotesPopupOnInsert(enabled) }
+    fun recordTechniquePractice(lessonId: String) = viewModelScope.launch { repository.preferences.incrementTechniqueMastery(lessonId) }
 
     private fun applyDigitToCell(cell: Int, digit: Int) {
         val state = _gameState.value
@@ -480,7 +523,7 @@ class SudokuViewModel(
         if (puzzle.initialBoard[cell] != 0) return
 
         val prefs = settings.value
-        val snapshot = BoardSnapshot(state.currentBoard, state.notes)
+        val snapshot = state.captureSnapshot()
 
         if (state.isNotesMode) {
             if (state.currentBoard[cell] != 0) return
@@ -491,6 +534,7 @@ class SudokuViewModel(
                 it.copy(
                     notes = nextNotes,
                     undoStack = (it.undoStack + snapshot).takeLast(50),
+                    redoStack = emptyList(),
                     activeHint = null
                 )
             }
@@ -526,6 +570,7 @@ class SudokuViewModel(
                 mistakes = nextMistakes,
                 isGameOver = hitLimit,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
+                redoStack = emptyList(),
                 conflictCells = conflicts,
                 activeHint = null
             )

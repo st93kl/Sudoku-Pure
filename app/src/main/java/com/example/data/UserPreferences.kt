@@ -26,7 +26,8 @@ data class UserSettings(
     val instantMistakeCheck: Boolean = true,
     val mistakeLimitEnabled: Boolean = true,
     val showTimer: Boolean = true,
-    val closeNotesPopupOnInsert: Boolean = false
+    val closeNotesPopupOnInsert: Boolean = false,
+    val techniqueMastery: Map<String, Int> = emptyMap()
 )
 
 class UserPreferencesRepository(context: Context) {
@@ -43,6 +44,7 @@ class UserPreferencesRepository(context: Context) {
         val MISTAKE_LIMIT = booleanPreferencesKey("mistake_limit")
         val SHOW_TIMER = booleanPreferencesKey("show_timer")
         val CLOSE_NOTES_POPUP_ON_INSERT = booleanPreferencesKey("close_notes_popup_on_insert")
+        val TECHNIQUE_MASTERY = stringPreferencesKey("technique_mastery")
     }
 
     val settingsFlow: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -56,7 +58,8 @@ class UserPreferencesRepository(context: Context) {
             instantMistakeCheck = prefs[Keys.INSTANT_MISTAKE_CHECK] ?: true,
             mistakeLimitEnabled = prefs[Keys.MISTAKE_LIMIT] ?: true,
             showTimer = prefs[Keys.SHOW_TIMER] ?: true,
-            closeNotesPopupOnInsert = prefs[Keys.CLOSE_NOTES_POPUP_ON_INSERT] ?: false
+            closeNotesPopupOnInsert = prefs[Keys.CLOSE_NOTES_POPUP_ON_INSERT] ?: false,
+            techniqueMastery = deserializeMastery(prefs[Keys.TECHNIQUE_MASTERY])
         )
     }
 
@@ -98,5 +101,23 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setCloseNotesPopupOnInsert(enabled: Boolean) {
         dataStore.edit { it[Keys.CLOSE_NOTES_POPUP_ON_INSERT] = enabled }
+    }
+
+    suspend fun incrementTechniqueMastery(lessonId: String) {
+        dataStore.edit { prefs ->
+            val current = deserializeMastery(prefs[Keys.TECHNIQUE_MASTERY]).toMutableMap()
+            current[lessonId] = (current[lessonId] ?: 0) + 1
+            prefs[Keys.TECHNIQUE_MASTERY] = current.entries.joinToString(",") { "${it.key}:${it.value}" }
+        }
+    }
+
+    private fun deserializeMastery(raw: String?): Map<String, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split(",").mapNotNull { entry ->
+            val parts = entry.split(":")
+            val id = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val count = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+            id to count
+        }.toMap()
     }
 }

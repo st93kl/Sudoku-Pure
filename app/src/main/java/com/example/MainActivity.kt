@@ -30,7 +30,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -107,6 +110,7 @@ fun PureSudokuApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: Routes.PLAY
     val showNavigationChrome = currentRoute != Routes.GAME
+    var focusedLessonId by rememberSaveable { mutableStateOf<String?>(null) }
 
     PureSudokuTheme(themeStyle = settings.themeStyle) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -197,7 +201,12 @@ fun PureSudokuApp() {
                         }
 
                         composable(Routes.LEARN) {
-                            LearnScreen()
+                            LearnScreen(
+                                masteryCounts = settings.techniqueMastery,
+                                initialLessonId = focusedLessonId,
+                                onConsumeInitialLesson = { focusedLessonId = null },
+                                onPracticeSolved = viewModel::recordTechniquePractice
+                            )
                         }
 
                         composable(Routes.STATS) {
@@ -231,6 +240,7 @@ fun PureSudokuApp() {
                                 onDigitTap = viewModel::onKeypadDigitTap,
                                 onDigitLongPress = viewModel::onKeypadDigitLongPress,
                                 onUndo = viewModel::undo,
+                                onRedo = viewModel::redo,
                                 onErase = viewModel::eraseSelectedCell,
                                 onToggleNotes = viewModel::toggleNotesMode,
                                 onAutoFillNotes = viewModel::autoFillNotes,
@@ -252,7 +262,12 @@ fun PureSudokuApp() {
                                 onGridStyleChange = viewModel::setGridStyle,
                                 onToggleAutoClearNotes = viewModel::setAutoClearNotes,
                                 onToggleInstantCheck = viewModel::setInstantMistakeCheck,
-                                onToggleCloseNotesOnInsert = viewModel::setCloseNotesPopupOnInsert
+                                onToggleCloseNotesOnInsert = viewModel::setCloseNotesPopupOnInsert,
+                                onLearnTechnique = { lessonId ->
+                                    focusedLessonId = lessonId
+                                    navController.popBackStack()
+                                    navigateToTab(Routes.LEARN)
+                                }
                             )
                         }
                     }
