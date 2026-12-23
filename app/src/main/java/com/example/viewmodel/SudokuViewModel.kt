@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActiveGameSummary
-import com.example.data.DailyCompletionEntity
 import com.example.data.GameRecordEntity
 import com.example.data.SudokuRepository
 import com.example.data.UserSettings
@@ -102,13 +101,6 @@ class SudokuViewModel(
             initialValue = emptyList()
         )
 
-    val dailyCompletions: StateFlow<List<DailyCompletionEntity>> = repository.dailyCompletionsFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
     private val _gameState = MutableStateFlow(GameUiState())
     val gameState: StateFlow<GameUiState> = _gameState.asStateFlow()
 
@@ -145,26 +137,6 @@ class SudokuViewModel(
         }
     }
 
-    fun startDailyChallenge(dateKey: String) {
-        timerJob?.cancel()
-        _gameState.value = GameUiState(isGenerating = true)
-        viewModelScope.launch {
-            val puzzle = withContext(Dispatchers.Default) {
-                SudokuGenerator.generateDailyPuzzle(dateKey)
-            }
-            val initialList = puzzle.initialBoard.toList()
-            _gameState.value = GameUiState(
-                puzzle = puzzle,
-                currentBoard = initialList,
-                notes = List(81) { emptySet() },
-                selectedCell = initialList.indexOfFirst { it == 0 }.takeIf { it >= 0 } ?: 0,
-                isGenerating = false
-            )
-            persistCurrentGame()
-            startTimerIfNeeded()
-        }
-    }
-
     fun resumeSavedGame() {
         timerJob?.cancel()
         viewModelScope.launch {
@@ -175,8 +147,7 @@ class SudokuViewModel(
                 initialBoard = BoardUtils.deserializeBoard(saved.initialBoard),
                 solutionBoard = BoardUtils.deserializeBoard(saved.solutionBoard),
                 cages = BoardUtils.deserializeCages(saved.cagesSerialized),
-                inequalities = BoardUtils.deserializeInequalities(saved.inequalitiesSerialized),
-                dailyDateKey = saved.dailyDateKey
+                inequalities = BoardUtils.deserializeInequalities(saved.inequalitiesSerialized)
             )
             val boardList = BoardUtils.deserializeBoard(saved.currentBoard).toList()
             val notesList = BoardUtils.deserializeNotes(saved.notesSerialized)
@@ -278,6 +249,28 @@ class SudokuViewModel(
 
     fun toggleNotesMode() {
         _gameState.update { it.copy(isNotesMode = !it.isNotesMode) }
+    }
+
+    fun toggleNoteInCell(cell: Int, digit: Int) {
+        val state = _gameState.value
+        val puzzle = state.puzzle ?: return
+        if (state.isPaused || state.isCompleted || state.isGameOver) return
+        if (cell !in 0..80 || digit !in 1..9) return
+        if (puzzle.initialBoard[cell] != 0 || state.currentBoard[cell] != 0) return
+
+        val snapshot = BoardSnapshot(state.currentBoard, state.notes)
+        val nextNotes = state.notes.toMutableList()
+        val existing = nextNotes[cell]
+        nextNotes[cell] = if (digit in existing) existing - digit else existing + digit
+        _gameState.update {
+            it.copy(
+                selectedCell = cell,
+                notes = nextNotes,
+                undoStack = (it.undoStack + snapshot).takeLast(50),
+                activeHint = null
+            )
+        }
+        persistCurrentGame()
     }
 
     fun autoFillNotes() {
@@ -479,6 +472,7 @@ class SudokuViewModel(
     }
     fun setMistakeLimitEnabled(enabled: Boolean) = viewModelScope.launch { repository.preferences.setMistakeLimitEnabled(enabled) }
     fun setShowTimer(enabled: Boolean) = viewModelScope.launch { repository.preferences.setShowTimer(enabled) }
+    fun setCloseNotesPopupOnInsert(enabled: Boolean) = viewModelScope.launch { repository.preferences.setCloseNotesPopupOnInsert(enabled) }
 
     private fun applyDigitToCell(cell: Int, digit: Int) {
         val state = _gameState.value
@@ -546,8 +540,7 @@ class SudokuViewModel(
                     won = false,
                     durationSeconds = _gameState.value.elapsedSeconds,
                     mistakes = nextMistakes,
-                    hintsUsed = _gameState.value.hintsUsed,
-                    dailyDateKey = puzzle.dailyDateKey
+                    hintsUsed = _gameState.value.hintsUsed
                 )
             }
         } else {
@@ -584,8 +577,7 @@ class SudokuViewModel(
                     won = true,
                     durationSeconds = state.elapsedSeconds,
                     mistakes = state.mistakes,
-                    hintsUsed = state.hintsUsed,
-                    dailyDateKey = puzzle.dailyDateKey
+                    hintsUsed = state.hintsUsed
                 )
             }
         } else {

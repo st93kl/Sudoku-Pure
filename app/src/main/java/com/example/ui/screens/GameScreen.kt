@@ -8,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,9 +80,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.R
 import com.example.data.SudokuRepository
 import com.example.data.UserSettings
+import com.example.engine.BoardUtils
 import com.example.engine.GameMode
 import com.example.engine.GridStyle
 import com.example.engine.SudokuHint
@@ -99,6 +103,7 @@ fun GameScreen(
     onSetActive: (Boolean) -> Unit,
     onNavigateBack: () -> Unit,
     onCellTap: (Int) -> Unit,
+    onToggleCellNote: (Int, Int) -> Unit = { _, _ -> },
     onDigitTap: (Int) -> Unit,
     onDigitLongPress: (Int) -> Unit,
     onUndo: () -> Unit,
@@ -118,9 +123,11 @@ fun GameScreen(
     onGridStyleChange: (GridStyle) -> Unit,
     onToggleAutoClearNotes: (Boolean) -> Unit,
     onToggleInstantCheck: (Boolean) -> Unit,
+    onToggleCloseNotesOnInsert: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showQuickSettings by remember { mutableStateOf(false) }
+    var notesPopupCell by remember { mutableStateOf<Int?>(null) }
 
     DisposableEffect(Unit) {
         onSetActive(true)
@@ -179,7 +186,6 @@ fun GameScreen(
                 GameTopBar(
                     modeName = puzzle.mode.displayName,
                     difficultyName = puzzle.difficulty.displayName,
-                    isDaily = puzzle.dailyDateKey != null,
                     mistakes = state.mistakes,
                     mistakeLimitEnabled = settings.mistakeLimitEnabled && settings.instantMistakeCheck,
                     elapsedSeconds = state.elapsedSeconds,
@@ -289,7 +295,19 @@ fun GameScreen(
                         SudokuBoard(
                             state = state,
                             settings = settings,
-                            onCellTap = onCellTap
+                            onCellTap = onCellTap,
+                            onCellLongPress = { cell ->
+                                if (
+                                    state.isPinMode &&
+                                    !state.isPaused &&
+                                    !state.isCompleted &&
+                                    !state.isGameOver &&
+                                    puzzle.initialBoard[cell] == 0 &&
+                                    state.currentBoard[cell] == 0
+                                ) {
+                                    notesPopupCell = cell
+                                }
+                            }
                         )
 
                         // Paused Overlay Card
@@ -364,6 +382,20 @@ fun GameScreen(
             )
         }
 
+        // Pinned-mode Long-Press Notes Popup
+        notesPopupCell?.let { popupCell ->
+            PinnedNotesPopupDialog(
+                cell = popupCell,
+                cellNotes = state.notes.getOrElse(popupCell) { emptySet() },
+                remainingCounts = state.remainingCounts,
+                showRemaining = settings.showRemainingCounts,
+                closeImmediately = settings.closeNotesPopupOnInsert,
+                onToggleCloseImmediately = onToggleCloseNotesOnInsert,
+                onToggleDigit = { digit -> onToggleCellNote(popupCell, digit) },
+                onDismiss = { notesPopupCell = null }
+            )
+        }
+
         // Quick In-Game Settings Bottom Sheet
         if (showQuickSettings) {
             ModalBottomSheet(onDismissRequest = { showQuickSettings = false }) {
@@ -387,7 +419,6 @@ fun GameScreen(
 private fun GameTopBar(
     modeName: String,
     difficultyName: String,
-    isDaily: Boolean,
     mistakes: Int,
     mistakeLimitEnabled: Boolean,
     elapsedSeconds: Int,
@@ -415,7 +446,7 @@ private fun GameTopBar(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = if (isDaily) "Daily · $modeName" else modeName,
+                    text = modeName,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -853,16 +884,10 @@ private fun VictoryDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(96.dp)
-                        .clip(RoundedCornerShape(14.dp)),
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_daily_banner_1797165067834),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        alpha = 0.45f
-                    )
                     Box(
                         modifier = Modifier
                             .size(56.dp)
@@ -998,5 +1023,161 @@ private fun QuickInGameSettingsSheet(
             Text(stringResource(R.string.action_restart))
         }
         Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun PinnedNotesPopupDialog(
+    cell: Int,
+    cellNotes: Set<Int>,
+    remainingCounts: Map<Int, Int>,
+    showRemaining: Boolean,
+    closeImmediately: Boolean,
+    onToggleCloseImmediately: (Boolean) -> Unit,
+    onToggleDigit: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .widthIn(max = 300.dp)
+                .testTag("pinned_notes_popup")
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Notes · ${BoardUtils.cellLabel(cell)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_dismiss),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (row in 0 until 3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (col in 0 until 3) {
+                                val digit = row * 3 + col + 1
+                                val remaining = remainingCounts[digit] ?: 0
+                                val isCompleted = remaining == 0
+                                val isNoteActive = digit in cellNotes
+
+                                val bgColor = when {
+                                    isCompleted -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
+                                    isNoteActive -> MaterialTheme.colorScheme.primaryContainer
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                                }
+                                val digitColor = when {
+                                    isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                                    isNoteActive -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                                val borderColor = when {
+                                    isCompleted -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    isNoteActive -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        onToggleDigit(digit)
+                                        if (closeImmediately) {
+                                            onDismiss()
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = bgColor,
+                                    border = BorderStroke(if (isNoteActive && !isCompleted) 1.5.dp else 1.dp, borderColor),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(60.dp)
+                                        .testTag("notes_popup_digit_$digit")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = digit.toString(),
+                                            style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = digitColor
+                                        )
+                                        if (isCompleted || showRemaining) {
+                                            Text(
+                                                text = if (isCompleted) "✓" else remaining.toString(),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                color = if (isNoteActive && !isCompleted) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                        alpha = if (isCompleted) 0.45f else 0.78f
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onToggleCloseImmediately(!closeImmediately) }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .testTag("notes_popup_close_immediately_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.notes_popup_close_immediately),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = closeImmediately,
+                        onCheckedChange = onToggleCloseImmediately,
+                        modifier = Modifier.testTag("notes_popup_close_immediately_switch")
+                    )
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(text = stringResource(R.string.action_dismiss))
+                }
+            }
+        }
     }
 }

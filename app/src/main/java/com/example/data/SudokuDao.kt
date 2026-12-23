@@ -25,10 +25,4 @@ interface SudokuDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecord(record: GameRecordEntity)
-
-    @Query("SELECT * FROM daily_completions ORDER BY dateKey DESC")
-    fun observeDailyCompletions(): Flow<List<DailyCompletionEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertDailyCompletion(completion: DailyCompletionEntity)
 }

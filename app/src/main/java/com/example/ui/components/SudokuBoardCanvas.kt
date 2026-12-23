@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,7 @@ fun SudokuBoard(
     state: GameUiState,
     settings: UserSettings,
     onCellTap: (Int) -> Unit,
+    onCellLongPress: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val puzzle = state.puzzle ?: return
@@ -92,19 +95,55 @@ fun SudokuBoard(
         val cellPx = boardPx / 9f
         val cellDp = maxWidth / 9f
 
+        val currentOnCellTap by rememberUpdatedState(onCellTap)
+        val currentOnCellLongPress by rememberUpdatedState(onCellLongPress)
+
         // Layer 1: Cell backgrounds, highlights, grid lines, Killer cages, Greater-Than signs
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val col = (offset.x / cellPx).toInt().coerceIn(0, 8)
-                        val row = (offset.y / cellPx).toInt().coerceIn(0, 8)
-                        onCellTap(BoardUtils.indexOf(row, col))
-                    }
+                .pointerInput(cellPx) {
+                    detectTapGestures(
+                        onTap = { offset ->
+                            val col = (offset.x / cellPx).toInt().coerceIn(0, 8)
+                            val row = (offset.y / cellPx).toInt().coerceIn(0, 8)
+                            currentOnCellTap(BoardUtils.indexOf(row, col))
+                        },
+                        onLongPress = { offset ->
+                            val col = (offset.x / cellPx).toInt().coerceIn(0, 8)
+                            val row = (offset.y / cellPx).toInt().coerceIn(0, 8)
+                            currentOnCellLongPress(BoardUtils.indexOf(row, col))
+                        }
+                    )
                 }
         ) {
             val step = size.width / 9f
+
+            // In Soft Circle mode, draw 9 soft rounded 3x3 box pods instead of intersecting lines
+            if (isCircleStyle) {
+                val boxGap = step * 0.05f
+                val boxCorner = CornerRadius(step * 0.36f, step * 0.36f)
+                val boxSize = step * 3f - boxGap * 2f
+                for (br in 0 until 3) {
+                    for (bc in 0 until 3) {
+                        val bLeft = bc * 3f * step + boxGap
+                        val bTop = br * 3f * step + boxGap
+                        drawRoundRect(
+                            color = boardColors.peerHighlight.copy(alpha = 0.45f),
+                            topLeft = Offset(bLeft, bTop),
+                            size = Size(boxSize, boxSize),
+                            cornerRadius = boxCorner
+                        )
+                        drawRoundRect(
+                            color = boardColors.cellCircleBorder.copy(alpha = 0.85f),
+                            topLeft = Offset(bLeft, bTop),
+                            size = Size(boxSize, boxSize),
+                            cornerRadius = boxCorner,
+                            style = Stroke(width = 1.2.dp.toPx())
+                        )
+                    }
+                }
+            }
 
             // Draw cell fills (either square or soft circle!)
             for (idx in 0 until 81) {
@@ -136,7 +175,7 @@ fun SudokuBoard(
                 }
 
                 if (isCircleStyle) {
-                    val pad = step * 0.08f
+                    val pad = step * 0.095f
                     val radius = (step - pad * 2f) / 2f
                     val center = Offset(left + step / 2f, top + step / 2f)
                     drawCircle(
@@ -167,27 +206,27 @@ fun SudokuBoard(
                 }
             }
 
-            // Draw thin & thick grid lines
-            for (i in 1..8) {
-                val pos = i * step
-                val isThick = i % 3 == 0
-                if (!isCircleStyle || isThick) {
+            if (!isCircleStyle) {
+                // Draw thin & thick grid lines
+                for (i in 1..8) {
+                    val pos = i * step
+                    val isThick = i % 3 == 0
                     val lineColor = if (isThick) boardColors.thickGridLine else boardColors.thinGridLine
                     val strokeWidth = if (isThick) 2.2.dp.toPx() else 0.8.dp.toPx()
                     drawLine(lineColor, Offset(pos, 0f), Offset(pos, size.height), strokeWidth)
                     drawLine(lineColor, Offset(0f, pos), Offset(size.width, pos), strokeWidth)
                 }
-            }
 
-            // Outer border frame
-            val outerStroke = 2.6.dp.toPx()
-            drawRoundRect(
-                color = boardColors.outerBorder,
-                topLeft = Offset(outerStroke / 2f, outerStroke / 2f),
-                size = Size(size.width - outerStroke, size.height - outerStroke),
-                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                style = Stroke(width = outerStroke)
-            )
+                // Outer border frame
+                val outerStroke = 2.6.dp.toPx()
+                drawRoundRect(
+                    color = boardColors.outerBorder,
+                    topLeft = Offset(outerStroke / 2f, outerStroke / 2f),
+                    size = Size(size.width - outerStroke, size.height - outerStroke),
+                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                    style = Stroke(width = outerStroke)
+                )
+            }
 
             // Killer Sudoku dashed cage outlines
             if (puzzle.mode == GameMode.KILLER && puzzle.cages.isNotEmpty()) {

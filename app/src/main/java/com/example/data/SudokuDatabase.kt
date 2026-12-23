@@ -8,10 +8,9 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         SavedGameEntity::class,
-        GameRecordEntity::class,
-        DailyCompletionEntity::class
+        GameRecordEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class SudokuDatabase : RoomDatabase() {

@@ -136,8 +136,7 @@ data class SudokuPuzzle(
     val initialBoard: IntArray,
     val solutionBoard: IntArray,
     val cages: List<KillerCage> = emptyList(),
-    val inequalities: List<InequalityEdge> = emptyList(),
-    val dailyDateKey: String? = null
+    val inequalities: List<InequalityEdge> = emptyList()
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -147,8 +146,7 @@ data class SudokuPuzzle(
             initialBoard.contentEquals(other.initialBoard) &&
             solutionBoard.contentEquals(other.solutionBoard) &&
             cages == other.cages &&
-            inequalities == other.inequalities &&
-            dailyDateKey == other.dailyDateKey
+            inequalities == other.inequalities
     }
 
     override fun hashCode(): Int {
@@ -158,7 +156,6 @@ data class SudokuPuzzle(
         result = 31 * result + solutionBoard.contentHashCode()
         result = 31 * result + cages.hashCode()
         result = 31 * result + inequalities.hashCode()
-        result = 31 * result + (dailyDateKey?.hashCode() ?: 0)
         return result
     }
 }

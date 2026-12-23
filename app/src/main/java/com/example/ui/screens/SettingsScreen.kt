@@ -54,6 +54,7 @@ fun SettingsScreen(
     onInstantMistakeChange: (Boolean) -> Unit,
     onMistakeLimitChange: (Boolean) -> Unit,
     onShowTimerChange: (Boolean) -> Unit,
+    onCloseNotesOnInsertChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -161,6 +162,12 @@ fun SettingsScreen(
                                 checked = settings.showTimer,
                                 onCheckedChange = onShowTimerChange
                             )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_close_notes_on_insert),
+                                checked = settings.closeNotesPopupOnInsert,
+                                onCheckedChange = onCloseNotesOnInsertChange
+                            )
                         }
                     }
                 }
@@ -176,60 +183,71 @@ fun ThemeSwatchRow(
     selectedTheme: AppThemeStyle,
     onSelectTheme: (AppThemeStyle) -> Unit
 ) {
-    Row(
+    val rows = AppThemeStyle.entries.chunked(5)
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        AppThemeStyle.entries.forEach { style ->
-            val isSelected = style == selectedTheme
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectTheme(style) }
-                    .padding(vertical = 4.dp)
-                    .testTag("theme_swatch_${style.name.lowercase()}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+        rows.forEach { rowStyles ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(style.previewSurface)
-                        .border(
-                            width = if (isSelected) 3.dp else 1.5.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outline,
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
+                rowStyles.forEach { style ->
+                    val isSelected = style == selectedTheme
+                    Column(
                         modifier = Modifier
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(style.previewPrimary),
-                        contentAlignment = Alignment.Center
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelectTheme(style) }
+                            .padding(vertical = 4.dp)
+                            .testTag("theme_swatch_${style.name.lowercase()}"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = "Selected ${style.displayName}",
-                                tint = style.previewSurface,
-                                modifier = Modifier.size(14.dp)
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(style.previewSurface)
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.5.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outline,
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(style.previewPrimary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Selected ${style.displayName}",
+                                        tint = style.previewSurface,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
                         }
+                        Text(
+                            text = style.displayName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
                     }
                 }
-                Text(
-                    text = style.displayName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
+                repeat(5 - rowStyles.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
         }
     }

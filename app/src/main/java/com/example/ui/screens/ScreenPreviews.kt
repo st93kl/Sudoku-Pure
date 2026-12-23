@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.data.ActiveGameSummary
-import com.example.data.DailyCompletionEntity
 import com.example.data.GameRecordEntity
 import com.example.data.UserSettings
 import com.example.engine.Difficulty
@@ -22,8 +21,7 @@ private fun HomeScreenPreview() {
                 difficulty = Difficulty.MEDIUM,
                 filledCount = 46,
                 elapsedSeconds = 245,
-                mistakes = 1,
-                dailyDateKey = null
+                mistakes = 1
             ),
             records = listOf(
                 GameRecordEntity(
@@ -34,14 +32,11 @@ private fun HomeScreenPreview() {
                     durationSeconds = 185,
                     mistakes = 0,
                     hintsUsed = 0,
-                    dailyDateKey = null,
                     completedAtEpochMs = 1_700_000_000_000L
                 )
             ),
-            dailyCompletions = emptyList(),
             onResumeGame = {},
-            onStartNewGame = { _, _ -> },
-            onStartDailyToday = {}
+            onStartNewGame = { _, _ -> }
         )
     }
 }
@@ -117,23 +112,11 @@ private fun GameScreenPreview() {
     }
 }
 
-@Preview(name = "3. Daily & Learn", showBackground = true, widthDp = 412, heightDp = 915)
+@Preview(name = "3. Learn", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun DailyAndLearnScreenPreview() {
+private fun LearnScreenPreview() {
     PureSudokuTheme {
-        DailyAndLearnScreen(
-            dailyCompletions = listOf(
-                DailyCompletionEntity(
-                    dateKey = "2026-12-21",
-                    mode = GameMode.CLASSIC.name,
-                    difficulty = Difficulty.MEDIUM.name,
-                    durationSeconds = 310,
-                    mistakes = 0,
-                    completedAtEpochMs = 1_700_000_000_000L
-                )
-            ),
-            onPlayDailyDate = {}
-        )
+        LearnScreen()
     }
 }
 
@@ -151,7 +134,6 @@ private fun StatsScreenPreview() {
                     durationSeconds = 185,
                     mistakes = 0,
                     hintsUsed = 0,
-                    dailyDateKey = null,
                     completedAtEpochMs = 1_700_000_000_000L
                 ),
                 GameRecordEntity(
@@ -162,7 +144,6 @@ private fun StatsScreenPreview() {
                     durationSeconds = 342,
                     mistakes = 1,
                     hintsUsed = 1,
-                    dailyDateKey = null,
                     completedAtEpochMs = 1_700_050_000_000L
                 )
             )

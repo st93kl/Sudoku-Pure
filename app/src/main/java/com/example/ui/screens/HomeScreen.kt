@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,16 +21,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CalendarToday
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridOn
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,48 +41,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ActiveGameSummary
-import com.example.data.DailyCompletionEntity
 import com.example.data.GameRecordEntity
 import com.example.data.SudokuRepository
 import com.example.engine.Difficulty
 import com.example.engine.GameMode
-import com.example.ui.theme.LocalSudokuBoardColors
 import com.example.ui.theme.MonoFontFamily
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun HomeScreen(
     activeGame: ActiveGameSummary?,
     records: List<GameRecordEntity>,
-    dailyCompletions: List<DailyCompletionEntity>,
     onResumeGame: () -> Unit,
     onStartNewGame: (GameMode, Difficulty) -> Unit,
-    onStartDailyToday: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedMode by rememberSaveable { mutableStateOf(GameMode.CLASSIC) }
-    val todayKey = remember { SudokuRepository.todayDateKey() }
-    val todayDisplay = remember {
-        SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
-    }
-    val completedKeys = remember(dailyCompletions) { dailyCompletions.map { it.dateKey }.toSet() }
-    val isTodaySolved = todayKey in completedKeys
-    val (currentStreak, _) = remember(completedKeys) {
-        SudokuRepository.computeDailyStreaks(completedKeys)
-    }
 
     val bestTimesByDifficulty = remember(records, selectedMode) {
         Difficulty.entries.associateWith { diff ->
@@ -111,46 +85,17 @@ fun HomeScreen(
         ) {
             // Editorial Header
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = stringResource(R.string.home_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.25f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocalFireDepartment,
-                                contentDescription = "Daily streak",
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "$currentStreak",
-                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                        }
-                    }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = stringResource(R.string.home_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -162,15 +107,6 @@ fun HomeScreen(
                         onResume = onResumeGame
                     )
                 }
-            }
-
-            // Daily Challenge Banner Card
-            item {
-                DailyChallengeHeroCard(
-                    todayDisplay = todayDisplay,
-                    isSolved = isTodaySolved,
-                    onClick = { onStartDailyToday(todayKey) }
-                )
             }
 
             // New Puzzle Section Header + Mode Selector
@@ -283,130 +219,6 @@ private fun ContinueGameCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(text = stringResource(R.string.home_resume_button))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DailyChallengeHeroCard(
-    todayDisplay: String,
-    isSolved: Boolean,
-    onClick: () -> Unit
-) {
-    val boardColors = LocalSudokuBoardColors.current
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .testTag("daily_challenge_card"),
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(132.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_daily_banner_1797165067834),
-                contentDescription = "Daily Sudoku geometric illustration",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                alpha = 0.35f
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f),
-                                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CalendarToday,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = todayDisplay.uppercase(Locale.getDefault()),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.home_daily_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (isSolved) "Today's puzzle is solved. Replay anytime."
-                        else "Fresh hand-seeded board for today",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                if (isSolved) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = boardColors.successAccent.copy(alpha = 0.14f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Completed",
-                                tint = boardColors.successAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.home_daily_completed),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = boardColors.successAccent
-                            )
-                        }
-                    }
-                } else {
-                    FilledTonalButton(
-                        onClick = onClick,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("play_daily_button")
-                    ) {
-                        Text(text = stringResource(R.string.home_daily_play))
-                    }
                 }
             }
         }

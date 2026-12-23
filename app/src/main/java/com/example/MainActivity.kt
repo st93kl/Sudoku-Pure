@@ -13,12 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,9 +47,9 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.SudokuDatabase
 import com.example.data.SudokuRepository
 import com.example.data.UserPreferencesRepository
-import com.example.ui.screens.DailyAndLearnScreen
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LearnScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.theme.PureSudokuTheme
@@ -57,7 +57,7 @@ import com.example.viewmodel.SudokuViewModel
 
 object Routes {
     const val PLAY = "play"
-    const val DAILY = "daily"
+    const val LEARN = "learn"
     const val STATS = "stats"
     const val SETTINGS = "settings"
     const val GAME = "game"
@@ -71,8 +71,8 @@ private data class NavDestination(
 )
 
 private val topLevelDestinations = listOf(
-    NavDestination(Routes.PLAY, R.string.nav_play, Icons.Rounded.GridOn, Icons.Outlined.GridOn),
-    NavDestination(Routes.DAILY, R.string.nav_daily, Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth),
+    NavDestination(Routes.PLAY, R.string.nav_play, Icons.Rounded.Home, Icons.Outlined.Home),
+    NavDestination(Routes.LEARN, R.string.nav_learn, Icons.Rounded.School, Icons.Outlined.School),
     NavDestination(Routes.STATS, R.string.nav_stats, Icons.Rounded.BarChart, Icons.Outlined.BarChart),
     NavDestination(Routes.SETTINGS, R.string.nav_settings, Icons.Rounded.Settings, Icons.Outlined.Settings)
 )
@@ -101,7 +101,6 @@ fun PureSudokuApp() {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val activeGame by viewModel.activeGameSummary.collectAsStateWithLifecycle()
     val allRecords by viewModel.allRecords.collectAsStateWithLifecycle()
-    val dailyCompletions by viewModel.dailyCompletions.collectAsStateWithLifecycle()
     val gameState by viewModel.gameState.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
@@ -186,7 +185,6 @@ fun PureSudokuApp() {
                             HomeScreen(
                                 activeGame = activeGame,
                                 records = allRecords,
-                                dailyCompletions = dailyCompletions,
                                 onResumeGame = {
                                     viewModel.resumeSavedGame()
                                     navController.navigate(Routes.GAME)
@@ -194,22 +192,12 @@ fun PureSudokuApp() {
                                 onStartNewGame = { mode, difficulty ->
                                     viewModel.startNewGame(mode, difficulty)
                                     navController.navigate(Routes.GAME)
-                                },
-                                onStartDailyToday = { dateKey ->
-                                    viewModel.startDailyChallenge(dateKey)
-                                    navController.navigate(Routes.GAME)
                                 }
                             )
                         }
 
-                        composable(Routes.DAILY) {
-                            DailyAndLearnScreen(
-                                dailyCompletions = dailyCompletions,
-                                onPlayDailyDate = { dateKey ->
-                                    viewModel.startDailyChallenge(dateKey)
-                                    navController.navigate(Routes.GAME)
-                                }
-                            )
+                        composable(Routes.LEARN) {
+                            LearnScreen()
                         }
 
                         composable(Routes.STATS) {
@@ -227,7 +215,8 @@ fun PureSudokuApp() {
                                 onShowRemainingChange = viewModel::setShowRemainingCounts,
                                 onInstantMistakeChange = viewModel::setInstantMistakeCheck,
                                 onMistakeLimitChange = viewModel::setMistakeLimitEnabled,
-                                onShowTimerChange = viewModel::setShowTimer
+                                onShowTimerChange = viewModel::setShowTimer,
+                                onCloseNotesOnInsertChange = viewModel::setCloseNotesPopupOnInsert
                             )
                         }
 
@@ -238,6 +227,7 @@ fun PureSudokuApp() {
                                 onSetActive = viewModel::setGameScreenActive,
                                 onNavigateBack = { navController.popBackStack() },
                                 onCellTap = viewModel::selectCell,
+                                onToggleCellNote = viewModel::toggleNoteInCell,
                                 onDigitTap = viewModel::onKeypadDigitTap,
                                 onDigitLongPress = viewModel::onKeypadDigitLongPress,
                                 onUndo = viewModel::undo,
@@ -261,7 +251,8 @@ fun PureSudokuApp() {
                                 onThemeChange = viewModel::setThemeStyle,
                                 onGridStyleChange = viewModel::setGridStyle,
                                 onToggleAutoClearNotes = viewModel::setAutoClearNotes,
-                                onToggleInstantCheck = viewModel::setInstantMistakeCheck
+                                onToggleInstantCheck = viewModel::setInstantMistakeCheck,
+                                onToggleCloseNotesOnInsert = viewModel::setCloseNotesPopupOnInsert
                             )
                         }
                     }

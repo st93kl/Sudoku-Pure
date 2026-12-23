@@ -64,13 +64,6 @@ class SudokuEngineTest {
     }
 
     @Test
-    fun dailyPuzzleIsDeterministicPerDateKey() {
-        val p1 = SudokuGenerator.generateDailyPuzzle("2026-12-13")
-        val p2 = SudokuGenerator.generateDailyPuzzle("2026-12-13")
-        assertEquals(p1, p2)
-    }
-
-    @Test
     fun hintEngineDetectsNakedSingleAndMistakeFixes() {
         val puzzle = SudokuGenerator.generatePuzzle(
             mode = GameMode.CLASSIC,

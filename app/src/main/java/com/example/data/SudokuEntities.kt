@@ -17,7 +17,6 @@ data class SavedGameEntity(
     val elapsedSeconds: Int,
     val mistakes: Int,
     val hintsUsed: Int,
-    val dailyDateKey: String?,
     val updatedAtEpochMs: Long
 )
 
@@ -30,16 +29,5 @@ data class GameRecordEntity(
     val durationSeconds: Int,
     val mistakes: Int,
     val hintsUsed: Int,
-    val dailyDateKey: String?,
-    val completedAtEpochMs: Long
-)
-
-@Entity(tableName = "daily_completions")
-data class DailyCompletionEntity(
-    @PrimaryKey val dateKey: String,
-    val mode: String,
-    val difficulty: String,
-    val durationSeconds: Int,
-    val mistakes: Int,
     val completedAtEpochMs: Long
 )

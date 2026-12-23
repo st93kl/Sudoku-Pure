@@ -7,8 +7,7 @@ object SudokuGenerator {
     fun generatePuzzle(
         mode: GameMode,
         difficulty: Difficulty,
-        seed: Long = System.nanoTime(),
-        dailyDateKey: String? = null
+        seed: Long = System.nanoTime()
     ): SudokuPuzzle {
         val random = Random(seed)
         val solution = generateSolvedBoard(random)
@@ -20,8 +19,7 @@ object SudokuGenerator {
                     mode = mode,
                     difficulty = difficulty,
                     initialBoard = initial,
-                    solutionBoard = solution,
-                    dailyDateKey = dailyDateKey
+                    solutionBoard = solution
                 )
             }
 
@@ -33,8 +31,7 @@ object SudokuGenerator {
                     difficulty = difficulty,
                     initialBoard = initial,
                     solutionBoard = solution,
-                    cages = cages,
-                    dailyDateKey = dailyDateKey
+                    cages = cages
                 )
             }
 
@@ -46,36 +43,10 @@ object SudokuGenerator {
                     difficulty = difficulty,
                     initialBoard = initial,
                     solutionBoard = solution,
-                    inequalities = inequalities,
-                    dailyDateKey = dailyDateKey
+                    inequalities = inequalities
                 )
             }
         }
-    }
-
-    fun generateDailyPuzzle(dateKey: String): SudokuPuzzle {
-        val seed = dateKey.fold(1125899906842597L) { acc, ch ->
-            acc * 31L + ch.code.toLong()
-        }
-        val dayHash = kotlin.math.abs((seed % 7).toInt())
-        val mode = when (dayHash) {
-            5 -> GameMode.KILLER
-            6 -> GameMode.GREATER_THAN
-            else -> GameMode.CLASSIC
-        }
-        val difficulty = when (dayHash) {
-            0 -> Difficulty.EASY
-            1, 2 -> Difficulty.MEDIUM
-            3, 4 -> Difficulty.HARD
-            5 -> Difficulty.MEDIUM
-            else -> Difficulty.MEDIUM
-        }
-        return generatePuzzle(
-            mode = mode,
-            difficulty = difficulty,
-            seed = seed,
-            dailyDateKey = dateKey
-        )
     }
 
     fun generateSolvedBoard(random: Random = Random.Default): IntArray {

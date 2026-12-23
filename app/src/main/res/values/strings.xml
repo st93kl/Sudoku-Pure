@@ -2,8 +2,7 @@
     <string name="app_name">Sudoku Pure</string>
 
     <!-- Navigation -->
-    <string name="nav_play">Play</string>
-    <string name="nav_daily">Daily</string>
+    <string name="nav_play">Home</string>
     <string name="nav_learn">Learn</string>
     <string name="nav_stats">Stats</string>
     <string name="nav_settings">Settings</string>
@@ -12,9 +11,6 @@
     <string name="home_subtitle">Clean, focused number puzzles</string>
     <string name="home_continue_title">Continue Game</string>
     <string name="home_resume_button">Resume</string>
-    <string name="home_daily_title">Daily Challenge</string>
-    <string name="home_daily_completed">Completed</string>
-    <string name="home_daily_play">Play Today</string>
     <string name="home_new_game_section">New Puzzle</string>
     <string name="home_select_difficulty">Choose Difficulty</string>
 
@@ -53,10 +49,7 @@
     <string name="game_victory_new_best">New Personal Best</string>
     <string name="game_generating">Crafting puzzle...</string>
 
-    <!-- Daily & Learn -->
-    <string name="daily_streak_label">Current Streak</string>
-    <string name="daily_best_streak_label">Best Streak</string>
-    <string name="daily_completed_label">Completed</string>
+    <!-- Learn -->
     <string name="learn_title">Solving Techniques</string>
     <string name="learn_subtitle">Master logical patterns from singles to wings and cages</string>
 
@@ -84,4 +77,6 @@
     <string name="settings_check_mistakes">Instant mistake check</string>
     <string name="settings_mistake_limit">3-mistake limit</string>
     <string name="settings_show_timer">Show elapsed timer</string>
+    <string name="settings_close_notes_on_insert">Close notes popup on insert</string>
+    <string name="notes_popup_close_immediately">Close immediately</string>
 </resources>

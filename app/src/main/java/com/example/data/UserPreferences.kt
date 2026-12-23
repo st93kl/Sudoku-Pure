@@ -25,7 +25,8 @@ data class UserSettings(
     val showRemainingCounts: Boolean = true,
     val instantMistakeCheck: Boolean = true,
     val mistakeLimitEnabled: Boolean = true,
-    val showTimer: Boolean = true
+    val showTimer: Boolean = true,
+    val closeNotesPopupOnInsert: Boolean = false
 )
 
 class UserPreferencesRepository(context: Context) {
@@ -41,6 +42,7 @@ class UserPreferencesRepository(context: Context) {
         val INSTANT_MISTAKE_CHECK = booleanPreferencesKey("instant_mistake_check")
         val MISTAKE_LIMIT = booleanPreferencesKey("mistake_limit")
         val SHOW_TIMER = booleanPreferencesKey("show_timer")
+        val CLOSE_NOTES_POPUP_ON_INSERT = booleanPreferencesKey("close_notes_popup_on_insert")
     }
 
     val settingsFlow: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -53,7 +55,8 @@ class UserPreferencesRepository(context: Context) {
             showRemainingCounts = prefs[Keys.SHOW_REMAINING] ?: true,
             instantMistakeCheck = prefs[Keys.INSTANT_MISTAKE_CHECK] ?: true,
             mistakeLimitEnabled = prefs[Keys.MISTAKE_LIMIT] ?: true,
-            showTimer = prefs[Keys.SHOW_TIMER] ?: true
+            showTimer = prefs[Keys.SHOW_TIMER] ?: true,
+            closeNotesPopupOnInsert = prefs[Keys.CLOSE_NOTES_POPUP_ON_INSERT] ?: false
         )
     }
 
@@ -91,5 +94,9 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setShowTimer(enabled: Boolean) {
         dataStore.edit { it[Keys.SHOW_TIMER] = enabled }
+    }
+
+    suspend fun setCloseNotesPopupOnInsert(enabled: Boolean) {
+        dataStore.edit { it[Keys.CLOSE_NOTES_POPUP_ON_INSERT] = enabled }
     }
 }
