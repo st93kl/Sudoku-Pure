@@ -762,7 +762,7 @@ private fun ContextualStatusBanner(
                 else "Pin active: pick a digit to lock it",
                 icon = Icons.Rounded.PushPin,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = modifier
             )
         } else if (state.isNotesMode) {
@@ -770,12 +770,12 @@ private fun ContextualStatusBanner(
                 text = "Notes active: tap digit to note · hold to place",
                 icon = Icons.Rounded.Edit,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = modifier
             )
         } else {
             StatusBannerPill(
-                text = "Hold any digit to add or remove a note",
+                text = "Default: tap digit to place, hold to note.",
                 icon = Icons.Outlined.Edit,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
