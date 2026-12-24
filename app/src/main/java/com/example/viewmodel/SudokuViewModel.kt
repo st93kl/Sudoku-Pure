@@ -235,8 +235,22 @@ class SudokuViewModel(
     fun onKeypadDigitLongPress(digit: Int) {
         val state = _gameState.value
         if (state.puzzle == null || state.isPaused || state.isCompleted || state.isGameOver) return
-        _gameState.update {
-            it.copy(isPinMode = true, pinnedDigit = digit)
+        if (digit !in 1..9) return
+
+        if (state.isPinMode) {
+            _gameState.update {
+                it.copy(pinnedDigit = digit)
+            }
+            return
+        }
+
+        val cell = state.selectedCell
+        if (cell in 0..80) {
+            if (state.isNotesMode) {
+                applyDigitToCell(cell, digit, forceDigitPlacement = true)
+            } else {
+                toggleNoteInCell(cell, digit)
+            }
         }
     }
 
@@ -517,7 +531,7 @@ class SudokuViewModel(
     fun setCloseNotesPopupOnInsert(enabled: Boolean) = viewModelScope.launch { repository.preferences.setCloseNotesPopupOnInsert(enabled) }
     fun recordTechniquePractice(lessonId: String) = viewModelScope.launch { repository.preferences.incrementTechniqueMastery(lessonId) }
 
-    private fun applyDigitToCell(cell: Int, digit: Int) {
+    private fun applyDigitToCell(cell: Int, digit: Int, forceDigitPlacement: Boolean = false) {
         val state = _gameState.value
         val puzzle = state.puzzle ?: return
         if (puzzle.initialBoard[cell] != 0) return
@@ -525,7 +539,7 @@ class SudokuViewModel(
         val prefs = settings.value
         val snapshot = state.captureSnapshot()
 
-        if (state.isNotesMode) {
+        if (state.isNotesMode && !forceDigitPlacement) {
             if (state.currentBoard[cell] != 0) return
             val nextNotes = state.notes.toMutableList()
             val existing = nextNotes[cell]

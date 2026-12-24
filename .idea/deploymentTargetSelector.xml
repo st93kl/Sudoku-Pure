@@ -2,7 +2,7 @@
 <project version="4">
   <component name="deploymentTargetSelector">
     <selectionStates>
-      <SelectionState runConfigName="app">
+      <SelectionState runConfigName="sudoku-pure">
         <option name="selectionMode" value="DROPDOWN" />
         <DropdownSelection timestamp="2026-12-23T12:05:42.389152200Z">
           <Target type="DEFAULT_BOOT">

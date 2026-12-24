@@ -170,4 +170,42 @@ class SudokuUndoRedoTest {
         assertEquals(d3, vm.gameState.value.currentBoard[c3])
         assertFalse(vm.gameState.value.canRedo)
     }
+
+    @Test
+    fun longPressDigitInNormalModeTogglesNoteOnAndOff() {
+        val vm = createViewModelWithSeededGame()
+        val puzzle = vm.gameState.value.puzzle!!
+        val emptyCell = (0 until 81).first { puzzle.initialBoard[it] == 0 }
+
+        vm.selectCell(emptyCell)
+        assertFalse(vm.gameState.value.isPinMode)
+        assertFalse(4 in vm.gameState.value.notes[emptyCell])
+
+        // First long-press adds note
+        vm.onKeypadDigitLongPress(4)
+        assertFalse(vm.gameState.value.isPinMode)
+        assertTrue(4 in vm.gameState.value.notes[emptyCell])
+
+        // Second long-press removes note
+        vm.onKeypadDigitLongPress(4)
+        assertFalse(vm.gameState.value.isPinMode)
+        assertFalse(4 in vm.gameState.value.notes[emptyCell])
+    }
+
+    @Test
+    fun longPressDigitInNotesModePlacesFullNumber() {
+        val vm = createViewModelWithSeededGame()
+        val puzzle = vm.gameState.value.puzzle!!
+        val emptyCell = (0 until 81).first { puzzle.initialBoard[it] == 0 }
+        val solutionDigit = puzzle.solutionBoard[emptyCell]
+
+        vm.selectCell(emptyCell)
+        vm.toggleNotesMode()
+        assertTrue(vm.gameState.value.isNotesMode)
+
+        // Long-press in Notes mode places full number instead of adding a note
+        vm.onKeypadDigitLongPress(solutionDigit)
+        assertEquals(solutionDigit, vm.gameState.value.currentBoard[emptyCell])
+        assertTrue(vm.gameState.value.notes[emptyCell].isEmpty())
+    }
 }
