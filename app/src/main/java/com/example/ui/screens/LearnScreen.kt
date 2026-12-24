@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -187,8 +187,8 @@ private fun TechniqueLessonCard(
     onPracticeSolved: () -> Unit
 ) {
     val boardColors = LocalSudokuBoardColors.current
-    var drillSolved by remember(lesson.id) { mutableStateOf(false) }
-    var wrongTapIndex by remember(lesson.id) { mutableStateOf<Int?>(null) }
+    var selectedOption by remember(lesson.id) { mutableStateOf<Int?>(null) }
+    val drillSolved = selectedOption == lesson.drillAnswerIndex
 
     Surface(
         onClick = onToggle,
@@ -258,87 +258,48 @@ private fun TechniqueLessonCard(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Interactive 3x3 Practice Drill Mini-Grid
+                // 3x3 Visual Pattern Preview
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    modifier = Modifier
+                        .size(66.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(boardColors.thinGridLine)
+                        .padding(1.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .size(66.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(boardColors.thinGridLine)
-                            .padding(1.dp),
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        for (r in 0 until 3) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(1.dp)
-                            ) {
-                                for (c in 0 until 3) {
-                                    val idx = r * 3 + c
-                                    val cellBg = when {
-                                        drillSolved && idx == lesson.targetIndex ->
-                                            boardColors.successAccent.copy(alpha = 0.35f)
-                                        wrongTapIndex == idx ->
-                                            boardColors.conflictCell
-                                        idx == lesson.targetIndex ->
-                                            boardColors.hintTargetCell
-                                        idx in lesson.highlightIndices ->
-                                            boardColors.hintEliminatorCell
-                                        else -> boardColors.cellSurface
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxSize()
-                                            .background(cellBg)
-                                            .clickable {
-                                                if (idx == lesson.targetIndex) {
-                                                    if (!drillSolved) {
-                                                        drillSolved = true
-                                                        wrongTapIndex = null
-                                                        onPracticeSolved()
-                                                    }
-                                                } else {
-                                                    wrongTapIndex = idx
-                                                }
-                                            }
-                                            .testTag("drill_${lesson.id}_cell_$idx"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = if (drillSolved && idx == lesson.targetIndex) "✓"
-                                            else lesson.miniGrid.getOrElse(idx) { "" },
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = if (drillSolved && idx == lesson.targetIndex)
-                                                boardColors.successAccent
-                                            else boardColors.givenDigit
-                                        )
-                                    }
+                    for (r in 0 until 3) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            for (c in 0 until 3) {
+                                val idx = r * 3 + c
+                                val cellBg = when {
+                                    idx == lesson.targetIndex -> boardColors.hintTargetCell
+                                    idx in lesson.highlightIndices -> boardColors.hintEliminatorCell
+                                    else -> boardColors.cellSurface
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxSize()
+                                        .background(cellBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = lesson.miniGrid.getOrElse(idx) { "" },
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = boardColors.givenDigit
+                                    )
                                 }
                             }
                         }
                     }
-                    Text(
-                        text = when {
-                            drillSolved -> "Solved!"
-                            wrongTapIndex != null -> "Try target"
-                            else -> "Tap target"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = when {
-                            drillSolved -> boardColors.successAccent
-                            wrongTapIndex != null -> boardColors.conflictText
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
                 }
             }
 
@@ -366,6 +327,119 @@ private fun TechniqueLessonCard(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Interactive Quick Check Drill
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Quick Check",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (selectedOption != null) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { selectedOption = null }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .testTag("drill_reset_${lesson.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Reset",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Reset",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = lesson.drillQuestion,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            lesson.drillOptions.forEachIndexed { optIdx, optText ->
+                                val isPicked = selectedOption == optIdx
+                                val isCorrectPick = isPicked && optIdx == lesson.drillAnswerIndex
+                                val isWrongPick = isPicked && optIdx != lesson.drillAnswerIndex
+                                val bg = when {
+                                    isCorrectPick -> boardColors.successAccent.copy(alpha = 0.2f)
+                                    isWrongPick -> boardColors.conflictCell
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                                }
+                                val border = when {
+                                    isCorrectPick -> boardColors.successAccent
+                                    isWrongPick -> boardColors.conflictText
+                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                }
+                                Surface(
+                                    onClick = {
+                                        if (!drillSolved) {
+                                            selectedOption = optIdx
+                                            if (optIdx == lesson.drillAnswerIndex) {
+                                                onPracticeSolved()
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = bg,
+                                    border = BorderStroke(1.dp, border),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("drill_${lesson.id}_opt_$optIdx")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = optText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isWrongPick) boardColors.conflictText
+                                            else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (isCorrectPick) {
+                                            Text(
+                                                text = "✓ Correct",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = boardColors.successAccent
+                                            )
+                                        } else if (isWrongPick) {
+                                            Text(
+                                                text = "Try again",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = boardColors.conflictText
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

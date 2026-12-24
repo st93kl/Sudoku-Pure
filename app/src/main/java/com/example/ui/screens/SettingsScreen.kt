@@ -183,7 +183,24 @@ fun ThemeSwatchRow(
     selectedTheme: AppThemeStyle,
     onSelectTheme: (AppThemeStyle) -> Unit
 ) {
-    val rows = AppThemeStyle.entries.chunked(5)
+    val rows = listOf(
+        // Top row: Light themes
+        listOf(
+            AppThemeStyle.PAPER_INK,
+            AppThemeStyle.SAGE_ZEN,
+            AppThemeStyle.SEPIA_JOURNAL,
+            AppThemeStyle.LAVENDER_MIST,
+            AppThemeStyle.ROSE_QUARTZ
+        ),
+        // Bottom row: Matching Dark themes
+        listOf(
+            AppThemeStyle.OCEAN_DUSK,
+            AppThemeStyle.SAGE_DARK,
+            AppThemeStyle.DESERT_DUSK,
+            AppThemeStyle.MIDNIGHT_SLATE,
+            AppThemeStyle.ROSEWOOD_DUSK
+        )
+    )
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)

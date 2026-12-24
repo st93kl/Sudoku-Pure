@@ -1109,6 +1109,28 @@ private fun PinnedNotesPopupDialog(
                     }
                 }
 
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onToggleCloseImmediately(!closeImmediately) }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .testTag("notes_popup_close_immediately_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.notes_popup_close_immediately),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = closeImmediately,
+                        onCheckedChange = onToggleCloseImmediately,
+                        modifier = Modifier.testTag("notes_popup_close_immediately_switch")
+                    )
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (row in 0 until 3) {
                         Row(
@@ -1182,36 +1204,6 @@ private fun PinnedNotesPopupDialog(
                             }
                         }
                     }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onToggleCloseImmediately(!closeImmediately) }
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                        .testTag("notes_popup_close_immediately_row"),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.notes_popup_close_immediately),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Switch(
-                        checked = closeImmediately,
-                        onCheckedChange = onToggleCloseImmediately,
-                        modifier = Modifier.testTag("notes_popup_close_immediately_switch")
-                    )
-                }
-
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(text = stringResource(R.string.action_dismiss))
                 }
             }
         }

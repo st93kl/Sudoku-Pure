@@ -9,7 +9,10 @@ data class TechniqueLesson(
     val steps: List<String>,
     val miniGrid: List<String>,
     val targetIndex: Int,
-    val highlightIndices: Set<Int>
+    val highlightIndices: Set<Int>,
+    val drillQuestion: String,
+    val drillOptions: List<String>,
+    val drillAnswerIndex: Int
 )
 
 object TechniqueCatalog {
@@ -27,7 +30,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("5", "8", "1", "2", "9", "4", "6", "?", "3"),
             targetIndex = 7,
-            highlightIndices = setOf(0, 1, 2, 3, 4, 5, 6, 8)
+            highlightIndices = setOf(0, 1, 2, 3, 4, 5, 6, 8),
+            drillQuestion = "Which digit belongs in the ? cell?",
+            drillOptions = listOf("7", "5", "4", "9"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "naked_single",
@@ -42,7 +48,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("1", "2", "3", "4", "?", "6", "7", "8", "9"),
             targetIndex = 4,
-            highlightIndices = setOf(0, 1, 2, 3, 5, 6, 7, 8)
+            highlightIndices = setOf(0, 1, 2, 3, 5, 6, 7, 8),
+            drillQuestion = "Which digit is missing from the peers?",
+            drillOptions = listOf("3", "5", "6", "8"),
+            drillAnswerIndex = 1
         ),
         TechniqueLesson(
             id = "hidden_single",
@@ -57,7 +66,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("·", "·", "7", "·", "×", "×", "·", "×", "×"),
             targetIndex = 2,
-            highlightIndices = setOf(4, 5, 7, 8)
+            highlightIndices = setOf(4, 5, 7, 8),
+            drillQuestion = "If 7 is blocked from every other cell in the box, what should you do?",
+            drillOptions = listOf("Place 7 in the last open cell", "Remove 7 from the box", "Wait for more givens", "Mark all cells with 7"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "pointing_pair",
@@ -72,7 +84,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("4", "4", "·", "·", "·", "·", "·", "·", "·"),
             targetIndex = 0,
-            highlightIndices = setOf(0, 1)
+            highlightIndices = setOf(0, 1),
+            drillQuestion = "4 only appears in the top row of this box. Where is 4 eliminated?",
+            drillOptions = listOf("Rest of the top row outside the box", "Rest of this 3×3 box", "Bottom row of the box", "Nowhere"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "naked_pair",
@@ -87,7 +102,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("38", "·", "38", "·", "5", "·", "·", "·", "9"),
             targetIndex = 0,
-            highlightIndices = setOf(0, 2)
+            highlightIndices = setOf(0, 2),
+            drillQuestion = "With {3, 8} locked in two cells of a row, what is removed from peers in that row?",
+            drillOptions = listOf("3 and 8", "5 and 9", "Only 3", "Nothing"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "box_line_reduction",
@@ -102,7 +120,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("2", "2", "·", "×", "×", "×", "×", "×", "×"),
             targetIndex = 0,
-            highlightIndices = setOf(0, 1, 3, 4, 5, 6, 7, 8)
+            highlightIndices = setOf(0, 1, 3, 4, 5, 6, 7, 8),
+            drillQuestion = "All 2s in the top row sit inside this box. Where is 2 eliminated?",
+            drillOptions = listOf("Other cells in this 3×3 box", "Other cells in the top row", "Only the center cell", "Nowhere"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "hidden_pair",
@@ -117,7 +138,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("27", "·", "·", "·", "27", "·", "·", "·", "·"),
             targetIndex = 0,
-            highlightIndices = setOf(0, 4)
+            highlightIndices = setOf(0, 4),
+            drillQuestion = "2 and 7 only appear in these two cells of the box. What happens to other notes inside them?",
+            drillOptions = listOf("Erase all other notes in those two cells", "Erase 2 and 7 from those two cells", "Place 2 in both cells", "Clear the whole box"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "x_wing",
@@ -132,7 +156,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("6", "·", "6", "·", "·", "·", "6", "·", "6"),
             targetIndex = 0,
-            highlightIndices = setOf(0, 2, 6, 8)
+            highlightIndices = setOf(0, 2, 6, 8),
+            drillQuestion = "6 forms an X-Wing rectangle across two rows. Where is 6 eliminated?",
+            drillOptions = listOf("Other cells in those two columns", "Only the four corners", "The center cell", "All 9 boxes"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "y_wing",
@@ -147,7 +174,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("12", "·", "13", "·", "·", "·", "23", "·", "×"),
             targetIndex = 0,
-            highlightIndices = setOf(2, 6, 8)
+            highlightIndices = setOf(2, 6, 8),
+            drillQuestion = "Pivot {1, 2} sees pincers {1, 3} and {2, 3}. Which candidate is eliminated from shared peers?",
+            drillOptions = listOf("1", "2", "3", "1 and 2"),
+            drillAnswerIndex = 2
         ),
         TechniqueLesson(
             id = "swordfish",
@@ -162,7 +192,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("4", "4", "·", "·", "4", "4", "4", "·", "4"),
             targetIndex = 0,
-            highlightIndices = setOf(0, 1, 4, 5, 6, 8)
+            highlightIndices = setOf(0, 1, 4, 5, 6, 8),
+            drillQuestion = "4 aligns across three rows in the same three columns. Where is 4 eliminated?",
+            drillOptions = listOf("Other rows in those three columns", "Only the marked cells", "Adjacent boxes only", "Nowhere"),
+            drillAnswerIndex = 0
         ),
         TechniqueLesson(
             id = "killer_rule_45",
@@ -177,7 +210,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("17", "8", "9", "3", "1", "2", "·", "·", "·"),
             targetIndex = 2,
-            highlightIndices = setOf(0, 1, 2)
+            highlightIndices = setOf(0, 1, 2),
+            drillQuestion = "A 2-cell Killer cage has a target sum of 17. Which two digits must it contain?",
+            drillOptions = listOf("7 and 9", "8 and 9", "6 and 9", "7 and 8"),
+            drillAnswerIndex = 1
         ),
         TechniqueLesson(
             id = "killer_innies_outies",
@@ -192,7 +228,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("12", "·", "·", "15", "·", "·", "22", "·", "4"),
             targetIndex = 8,
-            highlightIndices = setOf(0, 3, 6)
+            highlightIndices = setOf(0, 3, 6),
+            drillQuestion = "Cages inside a box plus one overhanging cell sum to 49. What is the outie cell?",
+            drillOptions = listOf("3", "4", "5", "9"),
+            drillAnswerIndex = 1
         ),
         TechniqueLesson(
             id = "greater_than_chains",
@@ -207,7 +246,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("9", ">", "7", "∨", "·", "∨", "5", ">", "2"),
             targetIndex = 0,
-            highlightIndices = setOf(0, 2, 6, 8)
+            highlightIndices = setOf(0, 2, 6, 8),
+            drillQuestion = "In a chain A > B > C > D, what is the minimum possible digit for A?",
+            drillOptions = listOf("1", "3", "4", "6"),
+            drillAnswerIndex = 2
         ),
         TechniqueLesson(
             id = "greater_than_bounds",
@@ -222,7 +264,10 @@ object TechniqueCatalog {
             ),
             miniGrid = listOf("7", ">", "5", "·", "∨", "·", "·", "3", "·"),
             targetIndex = 2,
-            highlightIndices = setOf(0, 2, 7)
+            highlightIndices = setOf(0, 2, 7),
+            drillQuestion = "In A > B > C, which digits can NEVER go in the middle cell B?",
+            drillOptions = listOf("1 and 9", "2 and 8", "4 and 5", "3 and 7"),
+            drillAnswerIndex = 0
         )
     )
 
