@@ -756,32 +756,65 @@ private fun ContextualStatusBanner(
                 }
             }
         } else if (state.isPinMode) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (state.pinnedDigit != null)
-                            "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}"
-                        else "Pin active: pick a digit to lock it",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.PushPin,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
+            StatusBannerPill(
+                text = if (state.pinnedDigit != null)
+                    "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}"
+                else "Pin active: pick a digit to lock it",
+                icon = Icons.Rounded.PushPin,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = modifier
+            )
+        } else if (state.isNotesMode) {
+            StatusBannerPill(
+                text = "Notes active: tap digit to note · hold to place",
+                icon = Icons.Rounded.Edit,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = modifier
+            )
+        } else {
+            StatusBannerPill(
+                text = "Hold any digit to add or remove a note",
+                icon = Icons.Outlined.Edit,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = modifier
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusBannerPill(
+    text: String,
+    icon: ImageVector,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = containerColor,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }
