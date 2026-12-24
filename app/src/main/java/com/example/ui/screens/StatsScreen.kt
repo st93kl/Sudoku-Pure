@@ -45,6 +45,9 @@ import com.example.engine.Difficulty
 import com.example.engine.GameMode
 import com.example.ui.theme.LocalSudokuBoardColors
 import com.example.ui.theme.MonoFontFamily
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun StatsScreen(
@@ -52,6 +55,7 @@ fun StatsScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedMode by rememberSaveable { mutableStateOf(GameMode.CLASSIC) }
+    var expandedDifficulty by rememberSaveable { mutableStateOf<String?>(null) }
 
     val filteredRecords = remember(records, selectedMode) {
         records.filter { it.mode == selectedMode.name }
@@ -61,9 +65,17 @@ fun StatsScreen(
     val bestTime = wonRecords.minOfOrNull { it.durationSeconds }
     val flawlessCount = wonRecords.count { it.mistakes == 0 }
 
-    val breakdown = remember(filteredRecords) {
+    val recordsByDifficulty = remember(filteredRecords) {
+        Difficulty.entries.associateWith { diff ->
+            filteredRecords
+                .filter { it.difficulty == diff.name }
+                .sortedByDescending { it.completedAtEpochMs }
+        }
+    }
+
+    val breakdown = remember(recordsByDifficulty) {
         Difficulty.entries.map { diff ->
-            val diffRecords = filteredRecords.filter { it.difficulty == diff.name }
+            val diffRecords = recordsByDifficulty[diff].orEmpty()
             val diffWins = diffRecords.filter { it.won }
             DifficultyStats(
                 difficulty = diff,
@@ -188,7 +200,15 @@ fun StatsScreen(
                 }
 
                 items(breakdown, key = { it.difficulty.name }) { stat ->
-                    DifficultyStatRow(stat = stat)
+                    val diffKey = stat.difficulty.name
+                    DifficultyStatRow(
+                        stat = stat,
+                        records = recordsByDifficulty[stat.difficulty].orEmpty(),
+                        expanded = expandedDifficulty == diffKey,
+                        onToggle = {
+                            expandedDifficulty = if (expandedDifficulty == diffKey) null else diffKey
+                        }
+                    )
                 }
             }
 
@@ -230,13 +250,23 @@ private fun StatsKpiCard(
 }
 
 @Composable
-private fun DifficultyStatRow(stat: DifficultyStats) {
+private fun DifficultyStatRow(
+    stat: DifficultyStats,
+    records: List<GameRecordEntity>,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
     val boardColors = LocalSudokuBoardColors.current
+    val dateFormatter = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
+
     Surface(
+        onClick = { if (records.isNotEmpty()) onToggle() },
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("stats_difficulty_${stat.difficulty.name.lowercase()}")
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -291,6 +321,35 @@ private fun DifficultyStatRow(stat: DifficultyStats) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            if (expanded && records.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    records.forEach { record ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = dateFormatter.format(Date(record.completedAtEpochMs)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = SudokuRepository.formatDuration(record.durationSeconds),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${record.mistakes} ${if (record.mistakes == 1) "error" else "errors"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         }
     }
