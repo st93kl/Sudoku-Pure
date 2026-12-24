@@ -80,5 +80,9 @@
     <string name="settings_mistake_limit">3-mistake limit</string>
     <string name="settings_show_timer">Show elapsed timer</string>
     <string name="settings_close_notes_on_insert">Close notes popup on insert</string>
+    <string name="settings_about_section">About</string>
+    <string name="settings_about_version">Version</string>
+    <string name="settings_about_license">License</string>
+    <string name="settings_about_license_value">GNU GPL v3.0</string>
     <string name="notes_popup_close_immediately">Close immediately</string>
 </resources>

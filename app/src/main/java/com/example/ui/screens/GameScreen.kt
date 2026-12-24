@@ -12,9 +12,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -172,132 +174,154 @@ fun GameScreen(
         val puzzle = state.puzzle
         val boardColors = LocalSudokuBoardColors.current
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
-            contentAlignment = Alignment.TopCenter
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 560.dp)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Top Bar
-                GameTopBar(
-                    modeName = puzzle.mode.displayName,
-                    difficultyName = puzzle.difficulty.displayName,
-                    mistakes = state.mistakes,
-                    mistakeLimitEnabled = settings.mistakeLimitEnabled && settings.instantMistakeCheck,
-                    elapsedSeconds = state.elapsedSeconds,
-                    showTimer = settings.showTimer,
-                    isPaused = state.isPaused,
-                    onBack = onNavigateBack,
-                    onTogglePause = onTogglePause,
-                    onOpenQuickSettings = { showQuickSettings = true }
-                )
+            val isLandscape = maxWidth > maxHeight
 
-                // Main Board + Contextual Banner
-                Column(
+            if (isLandscape) {
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Contextual Banner: Educational Hint OR Killer Cage Helper OR Pin Status
-                    AnimatedVisibility(
-                        visible = state.activeHint != null,
-                        enter = fadeIn(),
-                        exit = fadeOut()
+                    // Left/Center: Square Board fitted to screen height
+                    GameBoardContainer(
+                        state = state,
+                        settings = settings,
+                        onCellTap = onCellTap,
+                        onCellLongPress = { cell ->
+                            if (
+                                state.isPinMode &&
+                                !state.isPaused &&
+                                !state.isCompleted &&
+                                !state.isGameOver &&
+                                puzzle.initialBoard[cell] == 0 &&
+                                state.currentBoard[cell] == 0
+                            ) {
+                                notesPopupCell = cell
+                            }
+                        },
+                        onTogglePause = onTogglePause,
+                        onRestart = onRestart,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+
+                    // Center-Right: Top Bar + Contextual Banner + 3x3 Number Keypad
+                    Column(
+                        modifier = Modifier
+                            .widthIn(min = 200.dp, max = 260.dp)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        state.activeHint?.let { hint ->
-                            HintWalkthroughCard(
-                                hint = hint,
-                                step = state.hintStep,
-                                onReveal = onRevealHintStepTwo,
-                                onApply = onApplyHint,
-                                onDismiss = onDismissHint,
-                                onLearnTechnique = onLearnTechnique,
-                                modifier = Modifier.padding(bottom = 8.dp)
+                        GameTopBar(
+                            modeName = puzzle.mode.displayName,
+                            difficultyName = puzzle.difficulty.displayName,
+                            mistakes = state.mistakes,
+                            mistakeLimitEnabled = settings.mistakeLimitEnabled && settings.instantMistakeCheck,
+                            elapsedSeconds = state.elapsedSeconds,
+                            showTimer = settings.showTimer,
+                            isPaused = state.isPaused,
+                            onBack = onNavigateBack,
+                            onTogglePause = onTogglePause,
+                            onOpenQuickSettings = { showQuickSettings = true }
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ContextualStatusBanner(
+                                state = state,
+                                isKillerMode = puzzle.mode == GameMode.KILLER,
+                                conflictTextColor = boardColors.conflictText,
+                                onRevealHintStepTwo = onRevealHintStepTwo,
+                                onApplyHint = onApplyHint,
+                                onDismissHint = onDismissHint,
+                                onLearnTechnique = onLearnTechnique
                             )
                         }
+
+                        NumberKeypad(
+                            remainingCounts = state.remainingCounts,
+                            showRemaining = settings.showRemainingCounts,
+                            pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
+                            isNotesMode = state.isNotesMode,
+                            compactGrid = true,
+                            onDigitTap = onDigitTap,
+                            onDigitLongPress = onDigitLongPress
+                        )
                     }
 
-                    if (state.activeHint == null) {
-                        val selectedCage = state.selectedCage
-                        if (puzzle.mode == GameMode.KILLER && selectedCage != null) {
-                            val filledSum = selectedCage.cells.sumOf { state.currentBoard[it] }
-                            val emptyInCage = selectedCage.cells.count { state.currentBoard[it] == 0 }
-                            val remaining = selectedCage.sum - filledSum
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Cage Sum: ${selectedCage.sum} (${selectedCage.cells.size} cells)",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = if (emptyInCage == 0) "Filled: $filledSum"
-                                        else "Need $remaining in $emptyInCage left",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (remaining < 0) boardColors.conflictText
-                                        else MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        } else if (state.isPinMode) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (state.pinnedDigit != null)
-                                            "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}"
-                                        else "Pin active: pick a digit below to lock it",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.PushPin,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    // Far Right: Vertical Action Toolbar
+                    GameActionToolbar(
+                        canUndo = state.canUndo,
+                        canRedo = state.canRedo,
+                        isNotesMode = state.isNotesMode,
+                        isPinMode = state.isPinMode,
+                        vertical = true,
+                        onUndo = onUndo,
+                        onRedo = onRedo,
+                        onErase = onErase,
+                        onToggleNotes = onToggleNotes,
+                        onAutoFillNotes = onAutoFillNotes,
+                        onTogglePin = onTogglePin,
+                        onRequestHint = onRequestHint,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(62.dp)
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 560.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    GameTopBar(
+                        modeName = puzzle.mode.displayName,
+                        difficultyName = puzzle.difficulty.displayName,
+                        mistakes = state.mistakes,
+                        mistakeLimitEnabled = settings.mistakeLimitEnabled && settings.instantMistakeCheck,
+                        elapsedSeconds = state.elapsedSeconds,
+                        showTimer = settings.showTimer,
+                        isPaused = state.isPaused,
+                        onBack = onNavigateBack,
+                        onTogglePause = onTogglePause,
+                        onOpenQuickSettings = { showQuickSettings = true }
+                    )
 
-                    // The 9x9 Board
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 460.dp),
-                        contentAlignment = Alignment.Center
+                            .weight(1f),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        SudokuBoard(
+                        ContextualStatusBanner(
+                            state = state,
+                            isKillerMode = puzzle.mode == GameMode.KILLER,
+                            conflictTextColor = boardColors.conflictText,
+                            onRevealHintStepTwo = onRevealHintStepTwo,
+                            onApplyHint = onApplyHint,
+                            onDismissHint = onDismissHint,
+                            onLearnTechnique = onLearnTechnique,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+
+                        GameBoardContainer(
                             state = state,
                             settings = settings,
                             onCellTap = onCellTap,
@@ -312,46 +336,44 @@ fun GameScreen(
                                 ) {
                                     notesPopupCell = cell
                                 }
-                            }
+                            },
+                            onTogglePause = onTogglePause,
+                            onRestart = onRestart,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        GameActionToolbar(
+                            canUndo = state.canUndo,
+                            canRedo = state.canRedo,
+                            isNotesMode = state.isNotesMode,
+                            isPinMode = state.isPinMode,
+                            vertical = false,
+                            onUndo = onUndo,
+                            onRedo = onRedo,
+                            onErase = onErase,
+                            onToggleNotes = onToggleNotes,
+                            onAutoFillNotes = onAutoFillNotes,
+                            onTogglePin = onTogglePin,
+                            onRequestHint = onRequestHint
                         )
 
-                        // Paused Overlay Card
-                        if (state.isPaused) {
-                            PausedOverlay(
-                                onResume = onTogglePause,
-                                onRestart = onRestart
-                            )
-                        }
+                        NumberKeypad(
+                            remainingCounts = state.remainingCounts,
+                            showRemaining = settings.showRemainingCounts,
+                            pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
+                            isNotesMode = state.isNotesMode,
+                            compactGrid = false,
+                            onDigitTap = onDigitTap,
+                            onDigitLongPress = onDigitLongPress
+                        )
                     }
-                }
-
-                // Bottom Controls: Tool Bar + Auto Notes + Number Keypad
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    GameActionToolbar(
-                        canUndo = state.canUndo,
-                        canRedo = state.canRedo,
-                        isNotesMode = state.isNotesMode,
-                        isPinMode = state.isPinMode,
-                        onUndo = onUndo,
-                        onRedo = onRedo,
-                        onErase = onErase,
-                        onToggleNotes = onToggleNotes,
-                        onAutoFillNotes = onAutoFillNotes,
-                        onTogglePin = onTogglePin,
-                        onRequestHint = onRequestHint
-                    )
-
-                    NumberKeypad(
-                        remainingCounts = state.remainingCounts,
-                        showRemaining = settings.showRemainingCounts,
-                        pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
-                        isNotesMode = state.isNotesMode,
-                        onDigitTap = onDigitTap,
-                        onDigitLongPress = onDigitLongPress
-                    )
                 }
             }
         }
@@ -675,32 +697,156 @@ private fun PausedOverlay(
 }
 
 @Composable
+private fun ContextualStatusBanner(
+    state: GameUiState,
+    isKillerMode: Boolean,
+    conflictTextColor: androidx.compose.ui.graphics.Color,
+    onRevealHintStepTwo: () -> Unit,
+    onApplyHint: () -> Unit,
+    onDismissHint: () -> Unit,
+    onLearnTechnique: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = state.activeHint != null,
+        enter = fadeIn(),
+        exit = fadeOut()
+    ) {
+        state.activeHint?.let { hint ->
+            HintWalkthroughCard(
+                hint = hint,
+                step = state.hintStep,
+                onReveal = onRevealHintStepTwo,
+                onApply = onApplyHint,
+                onDismiss = onDismissHint,
+                onLearnTechnique = onLearnTechnique,
+                modifier = modifier
+            )
+        }
+    }
+
+    if (state.activeHint == null) {
+        val selectedCage = state.selectedCage
+        if (isKillerMode && selectedCage != null) {
+            val filledSum = selectedCage.cells.sumOf { state.currentBoard[it] }
+            val emptyInCage = selectedCage.cells.count { state.currentBoard[it] == 0 }
+            val remaining = selectedCage.sum - filledSum
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Cage Sum: ${selectedCage.sum} (${selectedCage.cells.size} cells)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (emptyInCage == 0) "Filled: $filledSum"
+                        else "Need $remaining in $emptyInCage left",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (remaining < 0) conflictTextColor
+                        else MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        } else if (state.isPinMode) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (state.pinnedDigit != null)
+                            "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}"
+                        else "Pin active: pick a digit to lock it",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameBoardContainer(
+    state: GameUiState,
+    settings: UserSettings,
+    onCellTap: (Int) -> Unit,
+    onCellLongPress: (Int) -> Unit,
+    onTogglePause: () -> Unit,
+    onRestart: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        val boardSize = minOf(maxWidth, maxHeight, 460.dp)
+        Box(
+            modifier = Modifier.size(boardSize),
+            contentAlignment = Alignment.Center
+        ) {
+            SudokuBoard(
+                state = state,
+                settings = settings,
+                onCellTap = onCellTap,
+                onCellLongPress = onCellLongPress,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            if (state.isPaused) {
+                PausedOverlay(
+                    onResume = onTogglePause,
+                    onRestart = onRestart
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun GameActionToolbar(
     canUndo: Boolean,
     canRedo: Boolean,
     isNotesMode: Boolean,
     isPinMode: Boolean,
+    vertical: Boolean = false,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onErase: () -> Unit,
     onToggleNotes: () -> Unit,
     onAutoFillNotes: () -> Unit,
     onTogglePin: () -> Unit,
-    onRequestHint: () -> Unit
+    onRequestHint: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    val content: @Composable (Modifier) -> Unit = { itemModifier ->
         ToolActionButton(
             icon = Icons.AutoMirrored.Rounded.Undo,
             label = stringResource(R.string.action_undo),
             enabled = canUndo,
             active = false,
             onClick = onUndo,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("tool_undo_button")
+            modifier = itemModifier.testTag("tool_undo_button")
         )
         ToolActionButton(
             icon = Icons.AutoMirrored.Rounded.Redo,
@@ -708,9 +854,7 @@ private fun GameActionToolbar(
             enabled = canRedo,
             active = false,
             onClick = onRedo,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("tool_redo_button")
+            modifier = itemModifier.testTag("tool_redo_button")
         )
         ToolActionButton(
             icon = Icons.Outlined.Backspace,
@@ -718,9 +862,7 @@ private fun GameActionToolbar(
             enabled = true,
             active = false,
             onClick = onErase,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("tool_erase_button")
+            modifier = itemModifier.testTag("tool_erase_button")
         )
         ToolActionButton(
             icon = if (isNotesMode) Icons.Rounded.Edit else Icons.Outlined.Edit,
@@ -728,9 +870,7 @@ private fun GameActionToolbar(
             enabled = true,
             active = isNotesMode,
             onClick = onToggleNotes,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("tool_notes_button")
+            modifier = itemModifier.testTag("tool_notes_button")
         )
         ToolActionButton(
             icon = Icons.Rounded.AutoFixHigh,
@@ -738,9 +878,7 @@ private fun GameActionToolbar(
             enabled = true,
             active = false,
             onClick = onAutoFillNotes,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("tool_auto_notes_button")
+            modifier = itemModifier.testTag("tool_auto_notes_button")
         )
         ToolActionButton(
             icon = if (isPinMode) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
@@ -748,9 +886,7 @@ private fun GameActionToolbar(
             enabled = true,
             active = isPinMode,
             onClick = onTogglePin,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("tool_pin_button")
+            modifier = itemModifier.testTag("tool_pin_button")
         )
         ToolActionButton(
             icon = Icons.Outlined.Lightbulb,
@@ -758,10 +894,25 @@ private fun GameActionToolbar(
             enabled = true,
             active = false,
             onClick = onRequestHint,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("tool_hint_button")
+            modifier = itemModifier.testTag("tool_hint_button")
         )
+    }
+
+    if (vertical) {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            content(Modifier.weight(1f).fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            content(Modifier.weight(1f))
+        }
     }
 }
 
@@ -825,72 +976,93 @@ private fun NumberKeypad(
     showRemaining: Boolean,
     pinnedDigit: Int?,
     isNotesMode: Boolean,
+    compactGrid: Boolean = false,
     onDigitTap: (Int) -> Unit,
     onDigitLongPress: (Int) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        for (digit in 1..9) {
-            val remaining = remainingCounts[digit] ?: 0
-            val isCompleted = remaining == 0
-            val isPinned = pinnedDigit == digit
-            val bgColor = when {
-                isPinned -> MaterialTheme.colorScheme.primary
-                isCompleted -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
-                else -> MaterialTheme.colorScheme.surfaceContainerLowest
-            }
-            val digitColor = when {
-                isPinned -> MaterialTheme.colorScheme.onPrimary
-                isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                isNotesMode -> MaterialTheme.colorScheme.secondary
-                else -> MaterialTheme.colorScheme.primary
-            }
+    val digitKey: @Composable (Int, Modifier) -> Unit = { digit, keyModifier ->
+        val remaining = remainingCounts[digit] ?: 0
+        val isCompleted = remaining == 0
+        val isPinned = pinnedDigit == digit
+        val bgColor = when {
+            isPinned -> MaterialTheme.colorScheme.primary
+            isCompleted -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f)
+            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+        }
+        val digitColor = when {
+            isPinned -> MaterialTheme.colorScheme.onPrimary
+            isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+            isNotesMode -> MaterialTheme.colorScheme.secondary
+            else -> MaterialTheme.colorScheme.primary
+        }
 
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = bgColor,
-                border = BorderStroke(
-                    width = if (isPinned) 1.5.dp else 1.dp,
-                    color = if (isPinned) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(60.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .combinedClickable(
-                        onClick = { onDigitTap(digit) },
-                        onLongClick = { onDigitLongPress(digit) }
-                    )
-                    .testTag("keypad_digit_$digit")
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = bgColor,
+            border = BorderStroke(
+                width = if (isPinned) 1.5.dp else 1.dp,
+                color = if (isPinned) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant
+            ),
+            modifier = keyModifier
+                .height(if (compactGrid) 48.dp else 60.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .combinedClickable(
+                    onClick = { onDigitTap(digit) },
+                    onLongClick = { onDigitLongPress(digit) }
+                )
+                .testTag("keypad_digit_$digit")
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+                Text(
+                    text = digit.toString(),
+                    style = (if (compactGrid) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
+                        .copy(fontWeight = FontWeight.Bold),
+                    color = digitColor
+                )
+                if (showRemaining) {
                     Text(
-                        text = digit.toString(),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = digitColor
-                    )
-                    if (showRemaining) {
-                        Text(
-                            text = if (isCompleted) "✓" else remaining.toString(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = if (isPinned) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                alpha = if (isCompleted) 0.45f else 0.78f
-                            )
+                        text = if (isCompleted) "✓" else remaining.toString(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = if (isPinned) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = if (isCompleted) 0.45f else 0.78f
                         )
+                    )
+                }
+            }
+        }
+    }
+
+    if (compactGrid) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (row in 0 until 3) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    for (col in 0 until 3) {
+                        digitKey(row * 3 + col + 1, Modifier.weight(1f))
                     }
                 }
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (digit in 1..9) {
+                digitKey(digit, Modifier.weight(1f))
             }
         }
     }
