@@ -16,12 +16,16 @@ import com.example.viewmodel.GameUiState
 private fun HomeScreenPreview() {
     PureSudokuTheme {
         HomeScreen(
-            activeGame = ActiveGameSummary(
-                mode = GameMode.CLASSIC,
-                difficulty = Difficulty.MEDIUM,
-                filledCount = 46,
-                elapsedSeconds = 245,
-                mistakes = 1
+            savedGames = listOf(
+                ActiveGameSummary(
+                    id = 1L,
+                    mode = GameMode.CLASSIC,
+                    difficulty = Difficulty.MEDIUM,
+                    filledCount = 46,
+                    elapsedSeconds = 245,
+                    mistakes = 1,
+                    updatedAtEpochMs = 1_700_000_000_000L
+                )
             ),
             records = listOf(
                 GameRecordEntity(
@@ -36,6 +40,7 @@ private fun HomeScreenPreview() {
                 )
             ),
             onResumeGame = {},
+            onDeleteSavedGame = {},
             onStartNewGame = { _, _ -> }
         )
     }

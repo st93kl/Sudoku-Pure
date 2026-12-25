@@ -8,17 +8,17 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SudokuDao {
-    @Query("SELECT * FROM saved_games WHERE id = 1 LIMIT 1")
-    fun observeActiveGame(): Flow<SavedGameEntity?>
+    @Query("SELECT * FROM saved_games ORDER BY updatedAtEpochMs DESC")
+    fun observeAllSavedGames(): Flow<List<SavedGameEntity>>
 
-    @Query("SELECT * FROM saved_games WHERE id = 1 LIMIT 1")
-    suspend fun getActiveGame(): SavedGameEntity?
+    @Query("SELECT * FROM saved_games WHERE id = :id LIMIT 1")
+    suspend fun getSavedGameById(id: Long): SavedGameEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertActiveGame(game: SavedGameEntity)
+    suspend fun upsertSavedGame(game: SavedGameEntity): Long
 
-    @Query("DELETE FROM saved_games WHERE id = 1")
-    suspend fun clearActiveGame()
+    @Query("DELETE FROM saved_games WHERE id = :id")
+    suspend fun deleteSavedGameById(id: Long)
 
     @Query("SELECT * FROM game_records ORDER BY completedAtEpochMs DESC")
     fun observeAllRecords(): Flow<List<GameRecordEntity>>

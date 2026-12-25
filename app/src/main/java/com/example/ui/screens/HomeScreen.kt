@@ -21,13 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.ViewModule
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,9 +57,10 @@ import com.example.ui.theme.MonoFontFamily
 
 @Composable
 fun HomeScreen(
-    activeGame: ActiveGameSummary?,
+    savedGames: List<ActiveGameSummary>,
     records: List<GameRecordEntity>,
-    onResumeGame: () -> Unit,
+    onResumeGame: (Long) -> Unit,
+    onDeleteSavedGame: (Long) -> Unit,
     onStartNewGame: (GameMode, Difficulty) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -72,6 +74,16 @@ fun HomeScreen(
         }
     }
 
+    val savedByModeAndDifficulty = remember(savedGames, selectedMode) {
+        savedGames
+            .filter { it.mode == selectedMode }
+            .groupBy { it.difficulty }
+    }
+
+    val savedCountsByMode = remember(savedGames) {
+        GameMode.entries.associateWith { mode -> savedGames.count { it.mode == mode } }
+    }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -81,7 +93,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Editorial Header
             item {
@@ -99,26 +111,12 @@ fun HomeScreen(
                 }
             }
 
-            // Continue Saved Game Card
-            if (activeGame != null) {
-                item {
-                    ContinueGameCard(
-                        summary = activeGame,
-                        onResume = onResumeGame
-                    )
-                }
-            }
-
-            // New Puzzle Section Header + Mode Selector
+            // Mode Selector
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = stringResource(R.string.home_new_game_section),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GameModeSegmentedBar(
                         selectedMode = selectedMode,
+                        savedCountsByMode = savedCountsByMode,
                         onSelectMode = { selectedMode = it }
                     )
                     Text(
@@ -129,13 +127,24 @@ fun HomeScreen(
                 }
             }
 
-            // 7 Difficulty Cards
+            // 7 Difficulty Sections with their nested Started Games
             items(Difficulty.entries, key = { it.name }) { difficulty ->
-                DifficultyCard(
-                    difficulty = difficulty,
-                    bestTimeSeconds = bestTimesByDifficulty[difficulty],
-                    onClick = { onStartNewGame(selectedMode, difficulty) }
-                )
+                val inProgress = savedByModeAndDifficulty[difficulty].orEmpty()
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DifficultyCard(
+                        difficulty = difficulty,
+                        bestTimeSeconds = bestTimesByDifficulty[difficulty],
+                        hasSavedGames = inProgress.isNotEmpty(),
+                        onClick = { onStartNewGame(selectedMode, difficulty) }
+                    )
+                    inProgress.forEach { summary ->
+                        StartedGameRow(
+                            summary = summary,
+                            onResume = { onResumeGame(summary.id) },
+                            onDelete = { onDeleteSavedGame(summary.id) }
+                        )
+                    }
+                }
             }
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
@@ -144,82 +153,90 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ContinueGameCard(
+private fun StartedGameRow(
     summary: ActiveGameSummary,
-    onResume: () -> Unit
+    onResume: () -> Unit,
+    onDelete: () -> Unit
 ) {
     val progress = (summary.filledCount / 81f).coerceIn(0f, 1f)
-    Card(
+    Surface(
+        onClick = onResume,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("continue_game_card"),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
+            .padding(start = 12.dp)
+            .testTag("started_game_${summary.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = stringResource(R.string.home_continue_title),
+                        text = "${summary.filledCount}/81 filled · ${summary.mistakes} ${if (summary.mistakes == 1) "error" else "errors"}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${summary.mode.displayName} · ${summary.difficulty.displayName}",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = SudokuRepository.formatDuration(summary.elapsedSeconds),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
-                Text(
-                    text = SudokuRepository.formatDuration(summary.elapsedSeconds),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
                 )
             }
 
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            FilledTonalButton(
+                onClick = onResume,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.testTag("resume_game_${summary.id}")
             ) {
-                Text(
-                    text = "${summary.filledCount}/81 cells filled",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
                 )
-                Button(
-                    onClick = onResume,
-                    modifier = Modifier.testTag("resume_game_button"),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = stringResource(R.string.home_resume_button))
-                }
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = stringResource(R.string.home_resume_button),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .size(30.dp)
+                    .testTag("delete_game_${summary.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Discard game",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
     }
@@ -228,6 +245,7 @@ private fun ContinueGameCard(
 @Composable
 private fun GameModeSegmentedBar(
     selectedMode: GameMode,
+    savedCountsByMode: Map<GameMode, Int>,
     onSelectMode: (GameMode) -> Unit
 ) {
     Surface(
@@ -243,6 +261,7 @@ private fun GameModeSegmentedBar(
         ) {
             GameMode.entries.forEach { mode ->
                 val isSelected = mode == selectedMode
+                val savedCount = savedCountsByMode[mode] ?: 0
                 val icon = when (mode) {
                     GameMode.CLASSIC -> Icons.Rounded.GridOn
                     GameMode.KILLER -> Icons.Rounded.ViewModule
@@ -271,7 +290,7 @@ private fun GameModeSegmentedBar(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = mode.shortName,
+                            text = if (savedCount > 0) "${mode.shortName} ($savedCount)" else mode.shortName,
                             style = MaterialTheme.typography.labelLarge,
                             color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -288,6 +307,7 @@ private fun GameModeSegmentedBar(
 private fun DifficultyCard(
     difficulty: Difficulty,
     bestTimeSeconds: Int?,
+    hasSavedGames: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
@@ -353,7 +373,7 @@ private fun DifficultyCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        imageVector = if (hasSavedGames) Icons.Rounded.Add else Icons.Rounded.PlayArrow,
                         contentDescription = "Play ${difficulty.displayName}",
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(20.dp)

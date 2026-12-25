@@ -84,6 +84,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.data.SudokuRepository
 import com.example.data.UserSettings
@@ -130,10 +133,24 @@ fun GameScreen(
     onToggleInstantCheck: (Boolean) -> Unit,
     onToggleCloseNotesOnInsert: (Boolean) -> Unit = {},
     onLearnTechnique: (String) -> Unit = {},
+    onAutoPause: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showQuickSettings by remember { mutableStateOf(false) }
     var notesPopupCell by remember { mutableStateOf<Int?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                onAutoPause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     DisposableEffect(Unit) {
         onSetActive(true)
@@ -268,6 +285,7 @@ fun GameScreen(
                         canUndo = state.canUndo,
                         canRedo = state.canRedo,
                         isNotesMode = state.isNotesMode,
+                        isAutoNotesActive = state.isAutoNotesActive,
                         isPinMode = state.isPinMode,
                         vertical = true,
                         onUndo = onUndo,
@@ -353,6 +371,7 @@ fun GameScreen(
                             canUndo = state.canUndo,
                             canRedo = state.canRedo,
                             isNotesMode = state.isNotesMode,
+                            isAutoNotesActive = state.isAutoNotesActive,
                             isPinMode = state.isPinMode,
                             vertical = false,
                             onUndo = onUndo,
@@ -758,8 +777,8 @@ private fun ContextualStatusBanner(
         } else if (state.isPinMode) {
             StatusBannerPill(
                 text = if (state.pinnedDigit != null)
-                    "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}"
-                else "Pin active: pick a digit to lock it",
+                    "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}, hold cell for notes."
+                else "Pin active: tap digit to lock it in, hold cell for notes.",
                 icon = Icons.Rounded.PushPin,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -767,7 +786,7 @@ private fun ContextualStatusBanner(
             )
         } else if (state.isNotesMode) {
             StatusBannerPill(
-                text = "Notes active: tap digit to note · hold to place",
+                text = "Notes active: tap digit to note, hold digit to place.",
                 icon = Icons.Rounded.Edit,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -775,7 +794,7 @@ private fun ContextualStatusBanner(
             )
         } else {
             StatusBannerPill(
-                text = "Default: tap digit to place, hold to note.",
+                text = "Default: tap digit to place, hold digit to note.",
                 icon = Icons.Outlined.Edit,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -861,6 +880,7 @@ private fun GameActionToolbar(
     canUndo: Boolean,
     canRedo: Boolean,
     isNotesMode: Boolean,
+    isAutoNotesActive: Boolean,
     isPinMode: Boolean,
     vertical: Boolean = false,
     onUndo: () -> Unit,
@@ -909,7 +929,7 @@ private fun GameActionToolbar(
             icon = Icons.Rounded.AutoFixHigh,
             label = "Auto",
             enabled = true,
-            active = false,
+            active = isAutoNotesActive,
             onClick = onAutoFillNotes,
             modifier = itemModifier.testTag("tool_auto_notes_button")
         )
@@ -1373,7 +1393,10 @@ private fun PinnedNotesPopupDialog(
                                     },
                                     shape = RoundedCornerShape(12.dp),
                                     color = bgColor,
-                                    border = BorderStroke(if (isNoteActive && !isCompleted) 1.5.dp else 1.dp, borderColor),
+                                    border = BorderStroke(
+                                        if (isNoteActive && !isCompleted) 1.5.dp else 1.dp,
+                                        borderColor
+                                    ),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(60.dp)

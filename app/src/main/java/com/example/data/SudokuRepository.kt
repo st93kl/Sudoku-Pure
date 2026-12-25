@@ -8,11 +8,13 @@ import kotlinx.coroutines.flow.Flow
 import java.util.Locale
 
 data class ActiveGameSummary(
+    val id: Long,
     val mode: GameMode,
     val difficulty: Difficulty,
     val filledCount: Int,
     val elapsedSeconds: Int,
-    val mistakes: Int
+    val mistakes: Int,
+    val updatedAtEpochMs: Long
 )
 
 data class DifficultyStats(
@@ -28,28 +30,39 @@ class SudokuRepository(
     private val dao: SudokuDao,
     val preferences: UserPreferencesRepository
 ) {
-    val activeGameFlow: Flow<SavedGameEntity?> = dao.observeActiveGame()
+    val savedGamesFlow: Flow<List<SavedGameEntity>> = dao.observeAllSavedGames()
     val allRecordsFlow: Flow<List<GameRecordEntity>> = dao.observeAllRecords()
 
-    suspend fun getActiveGame(): SavedGameEntity? = dao.getActiveGame()
+    suspend fun getSavedGameById(id: Long): SavedGameEntity? = dao.getSavedGameById(id)
 
     suspend fun saveGameProgress(
+        savedGameId: Long,
         puzzle: SudokuPuzzle,
         currentBoard: IntArray,
-        notes: List<Set<Int>>,
+        effectiveNotes: List<Set<Int>>,
+        userNotes: List<Set<Int>>,
+        suppressedAutoNotes: List<Set<Int>>,
+        isAutoNotesActive: Boolean,
+        undoStackSerialized: String,
+        redoStackSerialized: String,
         elapsedSeconds: Int,
         mistakes: Int,
         hintsUsed: Int
-    ) {
-        dao.upsertActiveGame(
+    ): Long {
+        return dao.upsertSavedGame(
             SavedGameEntity(
-                id = 1,
+                id = savedGameId,
                 mode = puzzle.mode.name,
                 difficulty = puzzle.difficulty.name,
                 initialBoard = BoardUtils.serializeBoard(puzzle.initialBoard),
                 currentBoard = BoardUtils.serializeBoard(currentBoard),
                 solutionBoard = BoardUtils.serializeBoard(puzzle.solutionBoard),
-                notesSerialized = BoardUtils.serializeNotes(notes),
+                notesSerialized = BoardUtils.serializeNotes(effectiveNotes),
+                userNotesSerialized = BoardUtils.serializeNotes(userNotes),
+                suppressedAutoNotesSerialized = BoardUtils.serializeNotes(suppressedAutoNotes),
+                isAutoNotesActive = isAutoNotesActive,
+                undoStackSerialized = undoStackSerialized,
+                redoStackSerialized = redoStackSerialized,
                 cagesSerialized = BoardUtils.serializeCages(puzzle.cages),
                 inequalitiesSerialized = BoardUtils.serializeInequalities(puzzle.inequalities),
                 elapsedSeconds = elapsedSeconds,
@@ -60,8 +73,10 @@ class SudokuRepository(
         )
     }
 
-    suspend fun clearActiveGame() {
-        dao.clearActiveGame()
+    suspend fun deleteSavedGame(id: Long) {
+        if (id > 0L) {
+            dao.deleteSavedGameById(id)
+        }
     }
 
     suspend fun recordGameResult(
@@ -70,7 +85,8 @@ class SudokuRepository(
         won: Boolean,
         durationSeconds: Int,
         mistakes: Int,
-        hintsUsed: Int
+        hintsUsed: Int,
+        savedGameId: Long = 0L
     ) {
         val now = System.currentTimeMillis()
         dao.insertRecord(
@@ -84,21 +100,22 @@ class SudokuRepository(
                 completedAtEpochMs = now
             )
         )
-        if (won) {
-            dao.clearActiveGame()
+        if (won && savedGameId > 0L) {
+            dao.deleteSavedGameById(savedGameId)
         }
     }
 
     companion object {
-        fun summarizeActiveGame(entity: SavedGameEntity?): ActiveGameSummary? {
-            if (entity == null) return null
+        fun summarizeSavedGame(entity: SavedGameEntity): ActiveGameSummary {
             val board = BoardUtils.deserializeBoard(entity.currentBoard)
             return ActiveGameSummary(
+                id = entity.id,
                 mode = GameMode.fromName(entity.mode),
                 difficulty = Difficulty.fromName(entity.difficulty),
                 filledCount = board.count { it != 0 },
                 elapsedSeconds = entity.elapsedSeconds,
-                mistakes = entity.mistakes
+                mistakes = entity.mistakes,
+                updatedAtEpochMs = entity.updatedAtEpochMs
             )
         }
 

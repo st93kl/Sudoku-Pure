@@ -27,16 +27,22 @@ import org.robolectric.annotation.Config
 class SudokuUndoRedoTest {
 
     private class FakeSudokuDao : SudokuDao {
-        private val activeGame = MutableStateFlow<SavedGameEntity?>(null)
+        private val savedGames = MutableStateFlow<List<SavedGameEntity>>(emptyList())
         private val records = MutableStateFlow<List<GameRecordEntity>>(emptyList())
+        private var nextId = 1L
 
-        override fun observeActiveGame(): Flow<SavedGameEntity?> = activeGame
-        override suspend fun getActiveGame(): SavedGameEntity? = activeGame.value
-        override suspend fun upsertActiveGame(game: SavedGameEntity) {
-            activeGame.value = game
+        override fun observeAllSavedGames(): Flow<List<SavedGameEntity>> = savedGames
+        override suspend fun getSavedGameById(id: Long): SavedGameEntity? =
+            savedGames.value.firstOrNull { it.id == id }
+        override suspend fun upsertSavedGame(game: SavedGameEntity): Long {
+            val assignedId = if (game.id > 0L) game.id else nextId++
+            val stored = game.copy(id = assignedId)
+            val remaining = savedGames.value.filterNot { it.id == assignedId }
+            savedGames.value = listOf(stored) + remaining
+            return assignedId
         }
-        override suspend fun clearActiveGame() {
-            activeGame.value = null
+        override suspend fun deleteSavedGameById(id: Long) {
+            savedGames.value = savedGames.value.filterNot { it.id == id }
         }
         override fun observeAllRecords(): Flow<List<GameRecordEntity>> = records
         override suspend fun insertRecord(record: GameRecordEntity) {
@@ -44,9 +50,11 @@ class SudokuUndoRedoTest {
         }
     }
 
-    private fun createViewModelWithSeededGame(): SudokuViewModel {
+    private fun createViewModelWithSeededGame(
+        dao: FakeSudokuDao = FakeSudokuDao()
+    ): Pair<SudokuViewModel, SudokuRepository> {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val repo = SudokuRepository(FakeSudokuDao(), UserPreferencesRepository(context))
+        val repo = SudokuRepository(dao, UserPreferencesRepository(context))
         val vm = SudokuViewModel(repo)
 
         val puzzle = SudokuGenerator.generatePuzzle(
@@ -54,40 +62,30 @@ class SudokuUndoRedoTest {
             difficulty = Difficulty.EASY,
             seed = 77L
         )
-        val saved = SavedGameEntity(
-            id = 1,
-            mode = puzzle.mode.name,
-            difficulty = puzzle.difficulty.name,
-            initialBoard = BoardUtils.serializeBoard(puzzle.initialBoard),
-            currentBoard = BoardUtils.serializeBoard(puzzle.initialBoard),
-            solutionBoard = BoardUtils.serializeBoard(puzzle.solutionBoard),
-            notesSerialized = BoardUtils.serializeNotes(List(81) { emptySet() }),
-            cagesSerialized = "",
-            inequalitiesSerialized = "",
-            elapsedSeconds = 0,
-            mistakes = 0,
-            hintsUsed = 0,
-            updatedAtEpochMs = 0L
-        )
-        // Load synchronously via FakeSudokuDao + Robolectric main looper
-        kotlinx.coroutines.runBlocking {
+        val gameId = kotlinx.coroutines.runBlocking {
             repo.saveGameProgress(
+                savedGameId = 0L,
                 puzzle = puzzle,
                 currentBoard = puzzle.initialBoard,
-                notes = List(81) { emptySet() },
+                effectiveNotes = List(81) { emptySet() },
+                userNotes = List(81) { emptySet() },
+                suppressedAutoNotes = List(81) { emptySet() },
+                isAutoNotesActive = false,
+                undoStackSerialized = "",
+                redoStackSerialized = "",
                 elapsedSeconds = 0,
                 mistakes = 0,
                 hintsUsed = 0
             )
         }
-        vm.resumeSavedGame()
+        vm.resumeSavedGame(gameId)
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        return vm
+        return vm to repo
     }
 
     @Test
     fun undoRestoresClearedCandidatesInTargetAndPeersAndRedoReapplies() {
-        val vm = createViewModelWithSeededGame()
+        val (vm, _) = createViewModelWithSeededGame()
         val puzzle = vm.gameState.value.puzzle!!
 
         // Find two empty peer cells (same row)
@@ -131,7 +129,7 @@ class SudokuUndoRedoTest {
 
     @Test
     fun multiStepUndoRedoAndNewMoveClearsRedoStack() {
-        val vm = createViewModelWithSeededGame()
+        val (vm, _) = createViewModelWithSeededGame()
         val puzzle = vm.gameState.value.puzzle!!
         val emptyCells = (0 until 81).filter { puzzle.initialBoard[it] == 0 }
         val c1 = emptyCells[0]
@@ -173,7 +171,7 @@ class SudokuUndoRedoTest {
 
     @Test
     fun longPressDigitInNormalModeTogglesNoteOnAndOff() {
-        val vm = createViewModelWithSeededGame()
+        val (vm, _) = createViewModelWithSeededGame()
         val puzzle = vm.gameState.value.puzzle!!
         val emptyCell = (0 until 81).first { puzzle.initialBoard[it] == 0 }
 
@@ -194,7 +192,7 @@ class SudokuUndoRedoTest {
 
     @Test
     fun longPressDigitInNotesModePlacesFullNumber() {
-        val vm = createViewModelWithSeededGame()
+        val (vm, _) = createViewModelWithSeededGame()
         val puzzle = vm.gameState.value.puzzle!!
         val emptyCell = (0 until 81).first { puzzle.initialBoard[it] == 0 }
         val solutionDigit = puzzle.solutionBoard[emptyCell]
@@ -207,5 +205,83 @@ class SudokuUndoRedoTest {
         vm.onKeypadDigitLongPress(solutionDigit)
         assertEquals(solutionDigit, vm.gameState.value.currentBoard[emptyCell])
         assertTrue(vm.gameState.value.notes[emptyCell].isEmpty())
+    }
+
+    @Test
+    fun autoNotesTogglePreservesUserNotesAndSuppressedAutoNotes() {
+        val (vm, _) = createViewModelWithSeededGame()
+        val puzzle = vm.gameState.value.puzzle!!
+        val emptyCell = (0 until 81).first { puzzle.initialBoard[it] == 0 }
+        val solutionDigit = puzzle.solutionBoard[emptyCell]
+
+        // User manually adds a note (e.g. 9 if not solutionDigit, or any 1..9)
+        val userDigit = if (solutionDigit == 9) 8 else 9
+        vm.toggleNoteInCell(emptyCell, userDigit)
+        assertTrue(userDigit in vm.gameState.value.notes[emptyCell])
+        assertFalse(vm.gameState.value.isAutoNotesActive)
+
+        // Turn Auto Notes ON -> solutionDigit appears, userDigit remains
+        vm.autoFillNotes()
+        assertTrue(vm.gameState.value.isAutoNotesActive)
+        assertTrue(solutionDigit in vm.gameState.value.notes[emptyCell])
+        assertTrue(userDigit in vm.gameState.value.notes[emptyCell])
+
+        // Remove auto-placed solutionDigit -> it disappears and stays suppressed
+        vm.toggleNoteInCell(emptyCell, solutionDigit)
+        assertFalse(solutionDigit in vm.gameState.value.notes[emptyCell])
+
+        // Turn Auto Notes OFF -> only userDigit remains
+        vm.autoFillNotes()
+        assertFalse(vm.gameState.value.isAutoNotesActive)
+        assertEquals(setOf(userDigit), vm.gameState.value.notes[emptyCell])
+
+        // Turn Auto Notes ON again -> removed solutionDigit stays removed!
+        vm.autoFillNotes()
+        assertTrue(vm.gameState.value.isAutoNotesActive)
+        assertFalse(solutionDigit in vm.gameState.value.notes[emptyCell])
+        assertTrue(userDigit in vm.gameState.value.notes[emptyCell])
+    }
+
+    @Test
+    fun autoPausePersistsUndoAndRedoAcrossResume() {
+        val dao = FakeSudokuDao()
+        val (vm1, repo) = createViewModelWithSeededGame(dao)
+        val puzzle = vm1.gameState.value.puzzle!!
+        val emptyCells = (0 until 81).filter { puzzle.initialBoard[it] == 0 }
+        val c1 = emptyCells[0]
+        val c2 = emptyCells[1]
+        val d1 = puzzle.solutionBoard[c1]
+        val d2 = puzzle.solutionBoard[c2]
+
+        vm1.selectCell(c1)
+        vm1.onKeypadDigitTap(d1)
+        vm1.selectCell(c2)
+        vm1.onKeypadDigitTap(d2)
+        vm1.undo() // c2 is undone, redoStack has c2
+
+        // Simulate leaving the game -> auto-pauses and persists undo/redo stacks
+        vm1.autoPauseIfRunning()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertTrue(vm1.gameState.value.isPaused)
+        val savedId = vm1.gameState.value.savedGameId
+
+        // Resume in a fresh ViewModel instance
+        val vm2 = SudokuViewModel(repo)
+        vm2.resumeSavedGame(savedId)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertFalse(vm2.gameState.value.isPaused)
+        assertEquals(d1, vm2.gameState.value.currentBoard[c1])
+        assertEquals(0, vm2.gameState.value.currentBoard[c2])
+        assertTrue(vm2.gameState.value.canUndo)
+        assertTrue(vm2.gameState.value.canRedo)
+
+        // Redo works after resume!
+        vm2.redo()
+        assertEquals(d2, vm2.gameState.value.currentBoard[c2])
+        // Undo works after resume!
+        vm2.undo()
+        vm2.undo()
+        assertEquals(0, vm2.gameState.value.currentBoard[c1])
     }
 }

@@ -102,7 +102,7 @@ fun PureSudokuApp() {
     val viewModel: SudokuViewModel = viewModel(factory = SudokuViewModel.factory(repository))
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val activeGame by viewModel.activeGameSummary.collectAsStateWithLifecycle()
+    val savedGames by viewModel.savedGames.collectAsStateWithLifecycle()
     val allRecords by viewModel.allRecords.collectAsStateWithLifecycle()
     val gameState by viewModel.gameState.collectAsStateWithLifecycle()
 
@@ -187,12 +187,13 @@ fun PureSudokuApp() {
                     ) {
                         composable(Routes.PLAY) {
                             HomeScreen(
-                                activeGame = activeGame,
+                                savedGames = savedGames,
                                 records = allRecords,
-                                onResumeGame = {
-                                    viewModel.resumeSavedGame()
+                                onResumeGame = { gameId ->
+                                    viewModel.resumeSavedGame(gameId)
                                     navController.navigate(Routes.GAME)
                                 },
+                                onDeleteSavedGame = viewModel::deleteSavedGame,
                                 onStartNewGame = { mode, difficulty ->
                                     viewModel.startNewGame(mode, difficulty)
                                     navController.navigate(Routes.GAME)
@@ -267,7 +268,8 @@ fun PureSudokuApp() {
                                     focusedLessonId = lessonId
                                     navController.popBackStack()
                                     navigateToTab(Routes.LEARN)
-                                }
+                                },
+                                onAutoPause = viewModel::autoPauseIfRunning
                             )
                         }
                     }

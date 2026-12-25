@@ -29,17 +29,25 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class BoardSnapshot(
     val board: List<Int>,
-    val notes: List<Set<Int>>
+    val userNotes: List<Set<Int>>,
+    val suppressedAutoNotes: List<Set<Int>> = List(81) { emptySet() },
+    val isAutoNotesActive: Boolean = false
 )
 
 data class GameUiState(
+    val savedGameId: Long = 0L,
     val puzzle: SudokuPuzzle? = null,
     val currentBoard: List<Int> = List(81) { 0 },
     val notes: List<Set<Int>> = List(81) { emptySet() },
+    val userNotes: List<Set<Int>> = List(81) { emptySet() },
+    val suppressedAutoNotes: List<Set<Int>> = List(81) { emptySet() },
+    val isAutoNotesActive: Boolean = false,
     val selectedCell: Int = -1,
     val isNotesMode: Boolean = false,
     val isPinMode: Boolean = false,
@@ -63,7 +71,9 @@ data class GameUiState(
 
     fun captureSnapshot(): BoardSnapshot = BoardSnapshot(
         board = currentBoard.toList(),
-        notes = notes.map { it.toSet() }
+        userNotes = userNotes.map { it.toSet() },
+        suppressedAutoNotes = suppressedAutoNotes.map { it.toSet() },
+        isAutoNotesActive = isAutoNotesActive
     )
 
     val remainingCounts: Map<Int, Int>
@@ -94,12 +104,12 @@ class SudokuViewModel(
             initialValue = UserSettings()
         )
 
-    val activeGameSummary: StateFlow<ActiveGameSummary?> = repository.activeGameFlow
-        .map { SudokuRepository.summarizeActiveGame(it) }
+    val savedGames: StateFlow<List<ActiveGameSummary>> = repository.savedGamesFlow
+        .map { list -> list.map { SudokuRepository.summarizeSavedGame(it) } }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
+            initialValue = emptyList()
         )
 
     val allRecords: StateFlow<List<GameRecordEntity>> = repository.allRecordsFlow
@@ -114,15 +124,25 @@ class SudokuViewModel(
 
     private var timerJob: Job? = null
     private var isGameScreenActive: Boolean = false
+    private val persistMutex = Mutex()
 
     fun setGameScreenActive(active: Boolean) {
         isGameScreenActive = active
         if (active) {
             startTimerIfNeeded()
         } else {
-            timerJob?.cancel()
-            persistCurrentGame()
+            autoPauseIfRunning()
         }
+    }
+
+    fun autoPauseIfRunning() {
+        val state = _gameState.value
+        if (state.puzzle == null || state.isCompleted || state.isGameOver || state.isGenerating) return
+        if (!state.isPaused) {
+            _gameState.update { it.copy(isPaused = true) }
+        }
+        timerJob?.cancel()
+        persistCurrentGame()
     }
 
     fun startNewGame(mode: GameMode, difficulty: Difficulty) {
@@ -134,9 +154,13 @@ class SudokuViewModel(
             }
             val initialList = puzzle.initialBoard.toList()
             _gameState.value = GameUiState(
+                savedGameId = 0L,
                 puzzle = puzzle,
                 currentBoard = initialList,
                 notes = List(81) { emptySet() },
+                userNotes = List(81) { emptySet() },
+                suppressedAutoNotes = List(81) { emptySet() },
+                isAutoNotesActive = false,
                 selectedCell = initialList.indexOfFirst { it == 0 }.takeIf { it >= 0 } ?: 0,
                 isGenerating = false
             )
@@ -145,10 +169,10 @@ class SudokuViewModel(
         }
     }
 
-    fun resumeSavedGame() {
+    fun resumeSavedGame(gameId: Long) {
         timerJob?.cancel()
         viewModelScope.launch {
-            val saved = repository.getActiveGame() ?: return@launch
+            val saved = repository.getSavedGameById(gameId) ?: return@launch
             val puzzle = SudokuPuzzle(
                 mode = GameMode.fromName(saved.mode),
                 difficulty = Difficulty.fromName(saved.difficulty),
@@ -158,29 +182,62 @@ class SudokuViewModel(
                 inequalities = BoardUtils.deserializeInequalities(saved.inequalitiesSerialized)
             )
             val boardList = BoardUtils.deserializeBoard(saved.currentBoard).toList()
-            val notesList = BoardUtils.deserializeNotes(saved.notesSerialized)
+            val userNotesList = if (saved.userNotesSerialized.isNotBlank()) {
+                BoardUtils.deserializeNotes(saved.userNotesSerialized)
+            } else {
+                BoardUtils.deserializeNotes(saved.notesSerialized)
+            }
+            val suppressedList = BoardUtils.deserializeNotes(saved.suppressedAutoNotesSerialized)
+            val effectiveNotes = computeEffectiveNotes(
+                board = boardList,
+                puzzle = puzzle,
+                userNotes = userNotesList,
+                suppressedAutoNotes = suppressedList,
+                isAutoNotesActive = saved.isAutoNotesActive
+            )
+            val undoList = deserializeSnapshots(saved.undoStackSerialized)
+            val redoList = deserializeSnapshots(saved.redoStackSerialized)
             val conflicts = computeConflictCells(boardList, puzzle, settings.value.instantMistakeCheck)
+
             _gameState.value = GameUiState(
+                savedGameId = saved.id,
                 puzzle = puzzle,
                 currentBoard = boardList,
-                notes = notesList,
+                notes = effectiveNotes,
+                userNotes = userNotesList,
+                suppressedAutoNotes = suppressedList,
+                isAutoNotesActive = saved.isAutoNotesActive,
                 selectedCell = boardList.indexOfFirst { it == 0 }.takeIf { it >= 0 } ?: 0,
                 elapsedSeconds = saved.elapsedSeconds,
                 mistakes = saved.mistakes,
                 hintsUsed = saved.hintsUsed,
+                isPaused = false,
+                undoStack = undoList,
+                redoStack = redoList,
                 conflictCells = conflicts
             )
             startTimerIfNeeded()
         }
     }
 
+    fun deleteSavedGame(gameId: Long) {
+        viewModelScope.launch {
+            repository.deleteSavedGame(gameId)
+        }
+    }
+
     fun restartCurrentGame() {
-        val puzzle = _gameState.value.puzzle ?: return
+        val state = _gameState.value
+        val puzzle = state.puzzle ?: return
         val initialList = puzzle.initialBoard.toList()
         _gameState.value = GameUiState(
+            savedGameId = state.savedGameId,
             puzzle = puzzle,
             currentBoard = initialList,
             notes = List(81) { emptySet() },
+            userNotes = List(81) { emptySet() },
+            suppressedAutoNotes = List(81) { emptySet() },
+            isAutoNotesActive = false,
             selectedCell = initialList.indexOfFirst { it == 0 }.takeIf { it >= 0 } ?: 0
         )
         persistCurrentGame()
@@ -281,13 +338,27 @@ class SudokuViewModel(
         if (puzzle.initialBoard[cell] != 0 || state.currentBoard[cell] != 0) return
 
         val snapshot = state.captureSnapshot()
-        val nextNotes = state.notes.toMutableList()
-        val existing = nextNotes[cell]
-        nextNotes[cell] = if (digit in existing) existing - digit else existing + digit
+        val (nextUserNotes, nextSuppressed) = applyNoteToggleToLists(
+            cell = cell,
+            digit = digit,
+            isCurrentlyShown = digit in state.notes[cell],
+            isAutoNotesActive = state.isAutoNotesActive,
+            userNotes = state.userNotes,
+            suppressedAutoNotes = state.suppressedAutoNotes
+        )
+        val effectiveNotes = computeEffectiveNotes(
+            board = state.currentBoard,
+            puzzle = puzzle,
+            userNotes = nextUserNotes,
+            suppressedAutoNotes = nextSuppressed,
+            isAutoNotesActive = state.isAutoNotesActive
+        )
         _gameState.update {
             it.copy(
                 selectedCell = cell,
-                notes = nextNotes,
+                notes = effectiveNotes,
+                userNotes = nextUserNotes,
+                suppressedAutoNotes = nextSuppressed,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
                 redoStack = emptyList(),
                 activeHint = null
@@ -301,20 +372,19 @@ class SudokuViewModel(
         val puzzle = state.puzzle ?: return
         if (state.isPaused || state.isCompleted || state.isGameOver) return
 
-        val boardArray = state.currentBoard.toIntArray()
-        val candidates = SudokuHintEngine.computeCandidates(
-            board = boardArray,
-            mode = puzzle.mode,
-            cages = puzzle.cages,
-            inequalities = puzzle.inequalities
-        )
         val snapshot = state.captureSnapshot()
-        val updatedNotes = List(81) { i ->
-            if (state.currentBoard[i] == 0) candidates[i] else emptySet()
-        }
+        val nextAutoActive = !state.isAutoNotesActive
+        val effectiveNotes = computeEffectiveNotes(
+            board = state.currentBoard,
+            puzzle = puzzle,
+            userNotes = state.userNotes,
+            suppressedAutoNotes = state.suppressedAutoNotes,
+            isAutoNotesActive = nextAutoActive
+        )
         _gameState.update {
             it.copy(
-                notes = updatedNotes,
+                isAutoNotesActive = nextAutoActive,
+                notes = effectiveNotes,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
                 redoStack = emptyList(),
                 activeHint = null
@@ -333,13 +403,23 @@ class SudokuViewModel(
 
         val snapshot = state.captureSnapshot()
         val nextBoard = state.currentBoard.toMutableList().apply { this[cell] = 0 }
-        val nextNotes = state.notes.toMutableList().apply { this[cell] = emptySet() }
+        val nextUserNotes = state.userNotes.toMutableList().apply { this[cell] = emptySet() }
+        val nextSuppressed = state.suppressedAutoNotes.toMutableList().apply { this[cell] = emptySet() }
+        val effectiveNotes = computeEffectiveNotes(
+            board = nextBoard,
+            puzzle = puzzle,
+            userNotes = nextUserNotes,
+            suppressedAutoNotes = nextSuppressed,
+            isAutoNotesActive = state.isAutoNotesActive
+        )
         val conflicts = computeConflictCells(nextBoard, puzzle, settings.value.instantMistakeCheck)
 
         _gameState.update {
             it.copy(
                 currentBoard = nextBoard,
-                notes = nextNotes,
+                notes = effectiveNotes,
+                userNotes = nextUserNotes,
+                suppressedAutoNotes = nextSuppressed,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
                 redoStack = emptyList(),
                 conflictCells = conflicts,
@@ -356,11 +436,21 @@ class SudokuViewModel(
 
         val currentSnapshot = state.captureSnapshot()
         val previous = state.undoStack.last()
+        val effectiveNotes = computeEffectiveNotes(
+            board = previous.board,
+            puzzle = puzzle,
+            userNotes = previous.userNotes,
+            suppressedAutoNotes = previous.suppressedAutoNotes,
+            isAutoNotesActive = previous.isAutoNotesActive
+        )
         val conflicts = computeConflictCells(previous.board, puzzle, settings.value.instantMistakeCheck)
         _gameState.update {
             it.copy(
                 currentBoard = previous.board,
-                notes = previous.notes,
+                notes = effectiveNotes,
+                userNotes = previous.userNotes,
+                suppressedAutoNotes = previous.suppressedAutoNotes,
+                isAutoNotesActive = previous.isAutoNotesActive,
                 undoStack = it.undoStack.dropLast(1),
                 redoStack = (it.redoStack + currentSnapshot).takeLast(50),
                 conflictCells = conflicts,
@@ -377,11 +467,21 @@ class SudokuViewModel(
 
         val currentSnapshot = state.captureSnapshot()
         val next = state.redoStack.last()
+        val effectiveNotes = computeEffectiveNotes(
+            board = next.board,
+            puzzle = puzzle,
+            userNotes = next.userNotes,
+            suppressedAutoNotes = next.suppressedAutoNotes,
+            isAutoNotesActive = next.isAutoNotesActive
+        )
         val conflicts = computeConflictCells(next.board, puzzle, settings.value.instantMistakeCheck)
         _gameState.update {
             it.copy(
                 currentBoard = next.board,
-                notes = next.notes,
+                notes = effectiveNotes,
+                userNotes = next.userNotes,
+                suppressedAutoNotes = next.suppressedAutoNotes,
+                isAutoNotesActive = next.isAutoNotesActive,
                 undoStack = (it.undoStack + currentSnapshot).takeLast(50),
                 redoStack = it.redoStack.dropLast(1),
                 conflictCells = conflicts,
@@ -436,20 +536,31 @@ class SudokuViewModel(
             val nextBoard = state.currentBoard.toMutableList()
             nextBoard[hint.targetCell] = hint.suggestedDigit
 
-            val nextNotes = state.notes.toMutableList()
-            nextNotes[hint.targetCell] = emptySet()
+            val nextUserNotes = state.userNotes.toMutableList()
+            val nextSuppressed = state.suppressedAutoNotes.toMutableList()
+            nextUserNotes[hint.targetCell] = emptySet()
+            nextSuppressed[hint.targetCell] = emptySet()
             if (settings.value.autoClearNotes) {
                 for (peer in BoardUtils.peersOf(hint.targetCell)) {
-                    if (hint.suggestedDigit in nextNotes[peer]) {
-                        nextNotes[peer] = nextNotes[peer] - hint.suggestedDigit
+                    if (hint.suggestedDigit in nextUserNotes[peer]) {
+                        nextUserNotes[peer] = nextUserNotes[peer] - hint.suggestedDigit
                     }
                 }
             }
+            val effectiveNotes = computeEffectiveNotes(
+                board = nextBoard,
+                puzzle = puzzle,
+                userNotes = nextUserNotes,
+                suppressedAutoNotes = nextSuppressed,
+                isAutoNotesActive = state.isAutoNotesActive
+            )
             val conflicts = computeConflictCells(nextBoard, puzzle, settings.value.instantMistakeCheck)
             _gameState.update {
                 it.copy(
                     currentBoard = nextBoard,
-                    notes = nextNotes,
+                    notes = effectiveNotes,
+                    userNotes = nextUserNotes,
+                    suppressedAutoNotes = nextSuppressed,
                     undoStack = (it.undoStack + snapshot).takeLast(50),
                     redoStack = emptyList(),
                     hintsUsed = it.hintsUsed + 1,
@@ -465,13 +576,26 @@ class SudokuViewModel(
             checkVictoryOrSave()
         } else if (hint.eliminateCandidates.isNotEmpty()) {
             val snapshot = state.captureSnapshot()
-            val nextNotes = state.notes.toMutableList()
+            val nextUserNotes = state.userNotes.toMutableList()
+            val nextSuppressed = state.suppressedAutoNotes.toMutableList()
             for ((cellIdx, toRemove) in hint.eliminateCandidates) {
-                nextNotes[cellIdx] = nextNotes[cellIdx] - toRemove
+                nextUserNotes[cellIdx] = nextUserNotes[cellIdx] - toRemove
+                if (state.isAutoNotesActive) {
+                    nextSuppressed[cellIdx] = nextSuppressed[cellIdx] + toRemove
+                }
             }
+            val effectiveNotes = computeEffectiveNotes(
+                board = state.currentBoard,
+                puzzle = puzzle,
+                userNotes = nextUserNotes,
+                suppressedAutoNotes = nextSuppressed,
+                isAutoNotesActive = state.isAutoNotesActive
+            )
             _gameState.update {
                 it.copy(
-                    notes = nextNotes,
+                    notes = effectiveNotes,
+                    userNotes = nextUserNotes,
+                    suppressedAutoNotes = nextSuppressed,
                     undoStack = (it.undoStack + snapshot).takeLast(50),
                     redoStack = emptyList(),
                     hintsUsed = it.hintsUsed + 1,
@@ -541,12 +665,26 @@ class SudokuViewModel(
 
         if (state.isNotesMode && !forceDigitPlacement) {
             if (state.currentBoard[cell] != 0) return
-            val nextNotes = state.notes.toMutableList()
-            val existing = nextNotes[cell]
-            nextNotes[cell] = if (digit in existing) existing - digit else existing + digit
+            val (nextUserNotes, nextSuppressed) = applyNoteToggleToLists(
+                cell = cell,
+                digit = digit,
+                isCurrentlyShown = digit in state.notes[cell],
+                isAutoNotesActive = state.isAutoNotesActive,
+                userNotes = state.userNotes,
+                suppressedAutoNotes = state.suppressedAutoNotes
+            )
+            val effectiveNotes = computeEffectiveNotes(
+                board = state.currentBoard,
+                puzzle = puzzle,
+                userNotes = nextUserNotes,
+                suppressedAutoNotes = nextSuppressed,
+                isAutoNotesActive = state.isAutoNotesActive
+            )
             _gameState.update {
                 it.copy(
-                    notes = nextNotes,
+                    notes = effectiveNotes,
+                    userNotes = nextUserNotes,
+                    suppressedAutoNotes = nextSuppressed,
                     undoStack = (it.undoStack + snapshot).takeLast(50),
                     redoStack = emptyList(),
                     activeHint = null
@@ -560,17 +698,26 @@ class SudokuViewModel(
         val currentVal = state.currentBoard[cell]
         val newVal = if (currentVal == digit) 0 else digit
         val nextBoard = state.currentBoard.toMutableList().apply { this[cell] = newVal }
-        val nextNotes = state.notes.toMutableList()
+        val nextUserNotes = state.userNotes.toMutableList()
+        val nextSuppressed = state.suppressedAutoNotes.toMutableList()
         if (newVal != 0) {
-            nextNotes[cell] = emptySet()
+            nextUserNotes[cell] = emptySet()
+            nextSuppressed[cell] = emptySet()
             if (prefs.autoClearNotes) {
                 for (peer in BoardUtils.peersOf(cell)) {
-                    if (newVal in nextNotes[peer]) {
-                        nextNotes[peer] = nextNotes[peer] - newVal
+                    if (newVal in nextUserNotes[peer]) {
+                        nextUserNotes[peer] = nextUserNotes[peer] - newVal
                     }
                 }
             }
         }
+        val effectiveNotes = computeEffectiveNotes(
+            board = nextBoard,
+            puzzle = puzzle,
+            userNotes = nextUserNotes,
+            suppressedAutoNotes = nextSuppressed,
+            isAutoNotesActive = state.isAutoNotesActive
+        )
 
         val isMistake = newVal != 0 && newVal != puzzle.solutionBoard[cell]
         val nextMistakes = if (isMistake && prefs.instantMistakeCheck) state.mistakes + 1 else state.mistakes
@@ -580,7 +727,9 @@ class SudokuViewModel(
         _gameState.update {
             it.copy(
                 currentBoard = nextBoard,
-                notes = nextNotes,
+                notes = effectiveNotes,
+                userNotes = nextUserNotes,
+                suppressedAutoNotes = nextSuppressed,
                 mistakes = nextMistakes,
                 isGameOver = hitLimit,
                 undoStack = (it.undoStack + snapshot).takeLast(50),
@@ -599,7 +748,8 @@ class SudokuViewModel(
                     won = false,
                     durationSeconds = _gameState.value.elapsedSeconds,
                     mistakes = nextMistakes,
-                    hintsUsed = _gameState.value.hintsUsed
+                    hintsUsed = _gameState.value.hintsUsed,
+                    savedGameId = _gameState.value.savedGameId
                 )
             }
         } else {
@@ -636,7 +786,8 @@ class SudokuViewModel(
                     won = true,
                     durationSeconds = state.elapsedSeconds,
                     mistakes = state.mistakes,
-                    hintsUsed = state.hintsUsed
+                    hintsUsed = state.hintsUsed,
+                    savedGameId = state.savedGameId
                 )
             }
         } else {
@@ -649,14 +800,27 @@ class SudokuViewModel(
         val puzzle = state.puzzle ?: return
         if (state.isCompleted || state.isGenerating) return
         viewModelScope.launch {
-            repository.saveGameProgress(
-                puzzle = puzzle,
-                currentBoard = state.currentBoard.toIntArray(),
-                notes = state.notes,
-                elapsedSeconds = state.elapsedSeconds,
-                mistakes = state.mistakes,
-                hintsUsed = state.hintsUsed
-            )
+            persistMutex.withLock {
+                val latest = _gameState.value
+                if (latest.puzzle == null || latest.isCompleted || latest.isGenerating) return@withLock
+                val rowId = repository.saveGameProgress(
+                    savedGameId = latest.savedGameId,
+                    puzzle = latest.puzzle,
+                    currentBoard = latest.currentBoard.toIntArray(),
+                    effectiveNotes = latest.notes,
+                    userNotes = latest.userNotes,
+                    suppressedAutoNotes = latest.suppressedAutoNotes,
+                    isAutoNotesActive = latest.isAutoNotesActive,
+                    undoStackSerialized = serializeSnapshots(latest.undoStack),
+                    redoStackSerialized = serializeSnapshots(latest.redoStack),
+                    elapsedSeconds = latest.elapsedSeconds,
+                    mistakes = latest.mistakes,
+                    hintsUsed = latest.hintsUsed
+                )
+                if (latest.savedGameId == 0L && rowId > 0L) {
+                    _gameState.update { it.copy(savedGameId = rowId) }
+                }
+            }
         }
     }
 
@@ -680,6 +844,76 @@ class SudokuViewModel(
                     persistCurrentGame()
                 }
             }
+        }
+    }
+
+    private fun applyNoteToggleToLists(
+        cell: Int,
+        digit: Int,
+        isCurrentlyShown: Boolean,
+        isAutoNotesActive: Boolean,
+        userNotes: List<Set<Int>>,
+        suppressedAutoNotes: List<Set<Int>>
+    ): Pair<List<Set<Int>>, List<Set<Int>>> {
+        val nextUserNotes = userNotes.toMutableList()
+        val nextSuppressed = suppressedAutoNotes.toMutableList()
+        if (isCurrentlyShown) {
+            nextUserNotes[cell] = nextUserNotes[cell] - digit
+            if (isAutoNotesActive) {
+                nextSuppressed[cell] = nextSuppressed[cell] + digit
+            }
+        } else {
+            nextUserNotes[cell] = nextUserNotes[cell] + digit
+            nextSuppressed[cell] = nextSuppressed[cell] - digit
+        }
+        return nextUserNotes to nextSuppressed
+    }
+
+    private fun computeEffectiveNotes(
+        board: List<Int>,
+        puzzle: SudokuPuzzle,
+        userNotes: List<Set<Int>>,
+        suppressedAutoNotes: List<Set<Int>>,
+        isAutoNotesActive: Boolean
+    ): List<Set<Int>> {
+        if (!isAutoNotesActive) {
+            return List(81) { i -> if (board[i] == 0) userNotes[i] else emptySet() }
+        }
+        val candidates = SudokuHintEngine.computeCandidates(
+            board = board.toIntArray(),
+            mode = puzzle.mode,
+            cages = puzzle.cages,
+            inequalities = puzzle.inequalities
+        )
+        return List(81) { i ->
+            if (board[i] != 0) emptySet()
+            else (candidates[i] - suppressedAutoNotes[i]) + userNotes[i]
+        }
+    }
+
+    private fun serializeSnapshots(snapshots: List<BoardSnapshot>): String {
+        if (snapshots.isEmpty()) return ""
+        return snapshots.joinToString("\n") { snap ->
+            listOf(
+                BoardUtils.serializeBoard(snap.board.toIntArray()),
+                BoardUtils.serializeNotes(snap.userNotes),
+                BoardUtils.serializeNotes(snap.suppressedAutoNotes),
+                if (snap.isAutoNotesActive) "1" else "0"
+            ).joinToString("|")
+        }
+    }
+
+    private fun deserializeSnapshots(raw: String): List<BoardSnapshot> {
+        if (raw.isBlank()) return emptyList()
+        return raw.split("\n").mapNotNull { line ->
+            val parts = line.split("|")
+            if (parts.size < 4) return@mapNotNull null
+            BoardSnapshot(
+                board = BoardUtils.deserializeBoard(parts[0]).toList(),
+                userNotes = BoardUtils.deserializeNotes(parts[1]),
+                suppressedAutoNotes = BoardUtils.deserializeNotes(parts[2]),
+                isAutoNotesActive = parts[3] == "1"
+            )
         }
     }
 

@@ -5,13 +5,18 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "saved_games")
 data class SavedGameEntity(
-    @PrimaryKey val id: Int = 1,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val mode: String,
     val difficulty: String,
     val initialBoard: String,
     val currentBoard: String,
     val solutionBoard: String,
     val notesSerialized: String,
+    val userNotesSerialized: String = "",
+    val suppressedAutoNotesSerialized: String = "",
+    val isAutoNotesActive: Boolean = false,
+    val undoStackSerialized: String = "",
+    val redoStackSerialized: String = "",
     val cagesSerialized: String,
     val inequalitiesSerialized: String,
     val elapsedSeconds: Int,
