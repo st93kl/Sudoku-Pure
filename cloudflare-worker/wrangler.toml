@@ -1,7 +1,23 @@
 name = "sudoku-pure-installs"
 main = "worker.js"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-12-25"
 workers_dev = true
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+TEAM_DOMAIN = "https://stvnklnsssr.cloudflareaccess.com"
+POLICY_AUD = "af0ea317a0c878a45c71759a4f4a1e4d7a7fbd72592e14ac388126e9cc7f5cf8"
+
+# Recommended: once you attach a custom domain route below, set workers_dev = false
+# so the public *.workers.dev URL cannot be accessed directly.
+# routes = [
+#   { pattern = "installs.yourdomain.com/*", zone_name = "yourdomain.com" }
+# ]
 
 [triggers]
 crons = ["0 0 * * *"]

@@ -1,6 +1,121 @@
 const GITHUB_RELEASES_URL = "https://api.github.com/repos/st93kl/Sudoku-Pure/releases?per_page=30";
 const KV_LATEST_KEY = "latest_release";
 const KV_HISTORY_KEY = "daily_history";
+const JWKS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+let jwksCache = { keys: null, fetchedAt: 0, url: "" };
+
+function base64UrlDecode(str) {
+  const padded = str.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (str.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function getAccessPublicKeys(certsUrl, forceRefresh = false) {
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    jwksCache.keys &&
+    jwksCache.url === certsUrl &&
+    now - jwksCache.fetchedAt < JWKS_CACHE_TTL_MS
+  ) {
+    return jwksCache.keys;
+  }
+
+  const res = await fetch(certsUrl, {
+    headers: { Accept: "application/json" }
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Access certs: ${res.status}`);
+  }
+  const data = await res.json();
+  const keys = Array.isArray(data?.keys) ? data.keys : [];
+  jwksCache = { keys, fetchedAt: now, url: certsUrl };
+  return keys;
+}
+
+async function verifyAccessJwt(request, env) {
+  const teamDomain = (env.TEAM_DOMAIN || "").replace(/\/+$/, "");
+  const policyAud = env.POLICY_AUD || "";
+
+  if (!teamDomain || !policyAud) {
+    return { ok: false, status: 500, reason: "Access configuration missing (TEAM_DOMAIN / POLICY_AUD)" };
+  }
+
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token) {
+    return { ok: false, status: 403, reason: "Forbidden: missing Cloudflare Access token" };
+  }
+
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    return { ok: false, status: 403, reason: "Forbidden: malformed token" };
+  }
+
+  const [encodedHeader, encodedPayload, encodedSignature] = parts;
+  let header;
+  let payload;
+  try {
+    const decoder = new TextDecoder();
+    header = JSON.parse(decoder.decode(base64UrlDecode(encodedHeader)));
+    payload = JSON.parse(decoder.decode(base64UrlDecode(encodedPayload)));
+  } catch {
+    return { ok: false, status: 403, reason: "Forbidden: invalid token encoding" };
+  }
+
+  if (header.alg !== "RS256" || !header.kid) {
+    return { ok: false, status: 403, reason: "Forbidden: unsupported token algorithm" };
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
+    return { ok: false, status: 403, reason: "Forbidden: token expired" };
+  }
+  if (payload.nbf !== undefined && (typeof payload.nbf !== "number" || payload.nbf > nowSec)) {
+    return { ok: false, status: 403, reason: "Forbidden: token not yet valid" };
+  }
+  if (payload.iss !== teamDomain) {
+    return { ok: false, status: 403, reason: "Forbidden: invalid token issuer" };
+  }
+  const audValid = Array.isArray(payload.aud)
+    ? payload.aud.includes(policyAud)
+    : payload.aud === policyAud;
+  if (!audValid) {
+    return { ok: false, status: 403, reason: "Forbidden: invalid token audience" };
+  }
+
+  const certsUrl = `${teamDomain}/cdn-cgi/access/certs`;
+  let keys = await getAccessPublicKeys(certsUrl, false);
+  let jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) {
+    keys = await getAccessPublicKeys(certsUrl, true);
+    jwk = keys.find((k) => k.kid === header.kid);
+  }
+  if (!jwk) {
+    return { ok: false, status: 403, reason: "Forbidden: signing key not found" };
+  }
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "jwk",
+    jwk,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"]
+  );
+  const dataBytes = new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`);
+  const sigBytes = base64UrlDecode(encodedSignature);
+  const validSig = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cryptoKey, sigBytes, dataBytes);
+
+  if (!validSig) {
+    return { ok: false, status: 403, reason: "Forbidden: invalid token signature" };
+  }
+
+  return { ok: true, identity: payload.email || payload.sub || "authenticated" };
+}
 
 async function syncReleases(env) {
   const res = await fetch(GITHUB_RELEASES_URL, {
@@ -270,6 +385,11 @@ export default {
 
   async fetch(request, env) {
     try {
+      const auth = await verifyAccessJwt(request, env);
+      if (!auth.ok) {
+        return new Response(auth.reason, { status: auth.status });
+      }
+
       const url = new URL(request.url);
 
       if (request.method === "POST" && url.pathname === "/refresh") {
