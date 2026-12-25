@@ -271,6 +271,22 @@ class SudokuViewModel(
         _gameState.update { it.copy(selectedCell = index) }
     }
 
+    fun onCellLongPress(index: Int) {
+        val state = _gameState.value
+        val puzzle = state.puzzle ?: return
+        if (state.isPaused || state.isCompleted || state.isGameOver || index !in 0..80) return
+        if (state.isPinMode && state.isNotesMode) {
+            val pinned = state.pinnedDigit ?: return
+            if (puzzle.initialBoard[index] == 0) {
+                val existingValue = state.currentBoard[index]
+                if (existingValue == 0 || existingValue == pinned) {
+                    _gameState.update { it.copy(selectedCell = index) }
+                    applyDigitToCell(index, pinned, forceDigitPlacement = true)
+                }
+            }
+        }
+    }
+
     fun onKeypadDigitTap(digit: Int) {
         val state = _gameState.value
         if (state.puzzle == null || state.isPaused || state.isCompleted || state.isGameOver) return

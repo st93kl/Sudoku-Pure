@@ -269,7 +269,8 @@ fun PureSudokuApp() {
                                     navController.popBackStack()
                                     navigateToTab(Routes.LEARN)
                                 },
-                                onAutoPause = viewModel::autoPauseIfRunning
+                                onAutoPause = viewModel::autoPauseIfRunning,
+                                onCellLongPressPlacePinned = viewModel::onCellLongPress
                             )
                         }
                     }

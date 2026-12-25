@@ -284,4 +284,29 @@ class SudokuUndoRedoTest {
         vm2.undo()
         assertEquals(0, vm2.gameState.value.currentBoard[c1])
     }
+
+    @Test
+    fun longPressCellInPinAndNotesModePlacesPinnedDigit() {
+        val (vm, _) = createViewModelWithSeededGame()
+        val puzzle = vm.gameState.value.puzzle!!
+        val emptyCell = (0 until 81).first { puzzle.initialBoard[it] == 0 }
+        val solutionDigit = puzzle.solutionBoard[emptyCell]
+
+        vm.toggleNotesMode()
+        vm.togglePinMode()
+        vm.onKeypadDigitTap(solutionDigit)
+        assertTrue(vm.gameState.value.isNotesMode)
+        assertTrue(vm.gameState.value.isPinMode)
+        assertEquals(solutionDigit, vm.gameState.value.pinnedDigit)
+
+        // Tap cell in Pin + Notes mode adds a note
+        vm.selectCell(emptyCell)
+        assertTrue(solutionDigit in vm.gameState.value.notes[emptyCell])
+        assertEquals(0, vm.gameState.value.currentBoard[emptyCell])
+
+        // Long-press cell in Pin + Notes mode places the full pinned digit
+        vm.onCellLongPress(emptyCell)
+        assertEquals(solutionDigit, vm.gameState.value.currentBoard[emptyCell])
+        assertTrue(vm.gameState.value.notes[emptyCell].isEmpty())
+    }
 }

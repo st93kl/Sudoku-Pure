@@ -134,6 +134,7 @@ fun GameScreen(
     onToggleCloseNotesOnInsert: (Boolean) -> Unit = {},
     onLearnTechnique: (String) -> Unit = {},
     onAutoPause: () -> Unit = {},
+    onCellLongPressPlacePinned: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showQuickSettings by remember { mutableStateOf(false) }
@@ -190,6 +191,21 @@ fun GameScreen(
 
         val puzzle = state.puzzle
         val boardColors = LocalSudokuBoardColors.current
+        val handleCellLongPress: (Int) -> Unit = { cell ->
+            if (
+                state.isPinMode &&
+                !state.isPaused &&
+                !state.isCompleted &&
+                !state.isGameOver &&
+                puzzle.initialBoard[cell] == 0
+            ) {
+                if (state.isNotesMode) {
+                    onCellLongPressPlacePinned(cell)
+                } else if (state.currentBoard[cell] == 0) {
+                    notesPopupCell = cell
+                }
+            }
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -213,18 +229,7 @@ fun GameScreen(
                         state = state,
                         settings = settings,
                         onCellTap = onCellTap,
-                        onCellLongPress = { cell ->
-                            if (
-                                state.isPinMode &&
-                                !state.isPaused &&
-                                !state.isCompleted &&
-                                !state.isGameOver &&
-                                puzzle.initialBoard[cell] == 0 &&
-                                state.currentBoard[cell] == 0
-                            ) {
-                                notesPopupCell = cell
-                            }
-                        },
+                        onCellLongPress = handleCellLongPress,
                         onTogglePause = onTogglePause,
                         onRestart = onRestart,
                         modifier = Modifier
@@ -343,18 +348,7 @@ fun GameScreen(
                             state = state,
                             settings = settings,
                             onCellTap = onCellTap,
-                            onCellLongPress = { cell ->
-                                if (
-                                    state.isPinMode &&
-                                    !state.isPaused &&
-                                    !state.isCompleted &&
-                                    !state.isGameOver &&
-                                    puzzle.initialBoard[cell] == 0 &&
-                                    state.currentBoard[cell] == 0
-                                ) {
-                                    notesPopupCell = cell
-                                }
-                            },
+                            onCellLongPress = handleCellLongPress,
                             onTogglePause = onTogglePause,
                             onRestart = onRestart,
                             modifier = Modifier
@@ -776,9 +770,19 @@ private fun ContextualStatusBanner(
             }
         } else if (state.isPinMode) {
             StatusBannerPill(
-                text = if (state.pinnedDigit != null)
-                    "Pin active: tap cells to ${if (state.isNotesMode) "note" else "place"} ${state.pinnedDigit}, hold cell for notes."
-                else "Pin active: tap digit to lock it in, hold cell for notes.",
+                text = if (state.pinnedDigit != null) {
+                    if (state.isNotesMode) {
+                        "Pin active: tap cells to note ${state.pinnedDigit}, hold cell to place."
+                    } else {
+                        "Pin active: tap cells to place ${state.pinnedDigit}, hold cell for notes."
+                    }
+                } else {
+                    if (state.isNotesMode) {
+                        "Pin active: tap digit to lock it in, hold cell to place."
+                    } else {
+                        "Pin active: tap digit to lock it in, hold cell for notes."
+                    }
+                },
                 icon = Icons.Rounded.PushPin,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
