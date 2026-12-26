@@ -6,9 +6,9 @@ The app includes step-by-step hints, interactive solving lessons, 10 paired ligh
 
 ## Screenshots
 
-| Home | Game | Learn | Statistics |
-| :---: | :---: | :---: | :---: |
-| ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Game](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Learn](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Statistics](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) |
+| Home | Game | Learn | Statistics | Settings |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Game](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Learn](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Statistics](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) | ![Settings](fastlane/metadata/android/en-US/images/phoneScreenshots/5.png) |
 
 ## Latest Release (`v2.1`)
 
@@ -76,7 +76,11 @@ You can download the signed APK from [GitHub Releases](https://github.com/st93kl
 
 This project distributes releases only through GitHub Releases. The workflow in `.github/workflows/release.yml` runs when you push a Git tag that starts with `v` (for example, `v2.1`).
 
-Before you tag a release, update `versionCode`, `versionName` in `app/build.gradle.kts`, and the **Latest Release** section in `README.md`.
+Before you tag a release, update `versionCode` and `versionName` in `app/build.gradle.kts`, update **Latest Release** in `README.md`, and regenerate the screenshots:
+
+```powershell
+./gradlew testDebugUnitTest --tests "com.example.ScreenshotGeneratorTest"
+```
 
 The workflow performs these steps:
 

@@ -13,7 +13,7 @@ import com.example.viewmodel.GameUiState
 
 @Preview(name = "1. Home", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun HomeScreenPreview() {
+internal fun HomeScreenPreview() {
     PureSudokuTheme {
         HomeScreen(
             savedGames = listOf(
@@ -48,7 +48,7 @@ private fun HomeScreenPreview() {
 
 @Preview(name = "2. Game", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun GameScreenPreview() {
+internal fun GameScreenPreview() {
     val initialBoard = intArrayOf(
         5, 3, 0, 0, 7, 0, 0, 0, 0,
         6, 0, 0, 1, 9, 5, 0, 0, 0,
@@ -119,7 +119,7 @@ private fun GameScreenPreview() {
 
 @Preview(name = "3. Learn", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun LearnScreenPreview() {
+internal fun LearnScreenPreview() {
     PureSudokuTheme {
         LearnScreen()
     }
@@ -127,7 +127,7 @@ private fun LearnScreenPreview() {
 
 @Preview(name = "4. Stats", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun StatsScreenPreview() {
+internal fun StatsScreenPreview() {
     PureSudokuTheme {
         StatsScreen(
             records = listOf(
@@ -158,7 +158,7 @@ private fun StatsScreenPreview() {
 
 @Preview(name = "5. Settings", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun SettingsScreenPreview() {
+internal fun SettingsScreenPreview() {
     PureSudokuTheme {
         SettingsScreen(
             settings = UserSettings(),
