@@ -1,12 +1,26 @@
-# Zen Sudoku Daily Puzzles
+# Sudoku Pure
 
-Zen Sudoku Daily Puzzles is a distraction-free Android Sudoku app. It supports Classic, Killer, and Greater Than puzzle modes across seven difficulty levels.
+Sudoku Pure is a clean, offline, ad-free Android Sudoku app. It supports Classic, Killer, and Greater Than puzzle modes across seven difficulty levels.
 
-The app includes daily challenges, step-by-step hints, custom themes, and local progress storage with Room and DataStore.
+The app includes step-by-step hints, interactive solving lessons, 10 paired light and dark themes, multiple saved games, and local progress storage with Room and DataStore.
+
+## Screenshots
+
+| Home | Game | Learn | Statistics |
+| :---: | :---: | :---: | :---: |
+| ![Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Game](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Learn](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Statistics](fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) |
+
+## Latest Release (`v2.1`)
+
+- **Exclusive Candidate Indicator**: Optional top-right keypad badge (off by default in **Settings**) shows how many 3×3 boxes still need user-placed notes for each digit.
+- **Pin + Notes Hold Action**: Hold a cell when Pin and Notes modes are active to place the pinned digit directly.
+- **Separate Auto Notes & Persistent Undo/Redo**: Auto-placed notes toggle independently of user notes, removed auto-notes stay removed, and full undo/redo history persists across auto-pauses and multiple started games.
+- **Responsive Landscape Layout**: Height-fitted board, 3×3 keypad, and vertical right-side toolbar.
+- **Themes, Learn & Stats**: Paired light/dark theme grid (`Ink Dusk`, `Sage Dark`, `Desert Dusk`, `Midnight`, `Rosewood Dusk`), interactive Quick Check drills, and expandable per-game history in Statistics.
 
 ## Download and Install
 
-You can download the signed APK from [GitHub Releases](https://github.com/st93kl/Sudoku-Pure/releases).
+You can download the signed APK from [GitHub Releases](https://github.com/st93kl/Sudoku-Pure/releases) or install via **Komi Store**.
 
 1. Open the [Releases](https://github.com/st93kl/Sudoku-Pure/releases) page on your Android device.
 2. Download `app-release.apk` from the latest release.
@@ -16,7 +30,7 @@ You can download the signed APK from [GitHub Releases](https://github.com/st93kl
 
 - Android SDK Platform 36 (`minSdk` 24, `targetSdk` 36)
 - Java 11 or newer (Android Studio JBR or JDK 21)
-- Gradle 9.3.1 (via the included Gradle wrapper)
+- Gradle 9.6.0 (via the included Gradle wrapper)
 
 ## Build a Debug APK
 
@@ -60,7 +74,9 @@ You can download the signed APK from [GitHub Releases](https://github.com/st93kl
 
 ## GitHub Release Workflow
 
-This project distributes releases only through GitHub Releases. The workflow in `.github/workflows/release.yml` runs when you push a Git tag that starts with `v` (for example, `v1.0`).
+This project distributes releases only through GitHub Releases. The workflow in `.github/workflows/release.yml` runs when you push a Git tag that starts with `v` (for example, `v2.1`).
+
+Before you tag a release, update `versionCode`, `versionName` in `app/build.gradle.kts`, and the **Latest Release** section in `README.md`.
 
 The workflow performs these steps:
 
@@ -77,7 +93,7 @@ Before you trigger a release, add these repository secrets in GitHub:
 - `STORE_PASSWORD`: Password for the release keystore
 - `KEY_PASSWORD`: Password for the `upload` key alias
 
-Match each Git tag (for example, `v1.0`) to `versionName` in `app/build.gradle.kts`.
+Match each Git tag (for example, `v2.1`) to `versionName` in `app/build.gradle.kts`.
 
 ## License
 
