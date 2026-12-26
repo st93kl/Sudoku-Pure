@@ -62,6 +62,7 @@ fun SettingsScreen(
     onMistakeLimitChange: (Boolean) -> Unit,
     onShowTimerChange: (Boolean) -> Unit,
     onCloseNotesOnInsertChange: (Boolean) -> Unit = {},
+    onShowCandidateIndicatorChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showLicenseDialog by remember { mutableStateOf(false) }
@@ -176,6 +177,12 @@ fun SettingsScreen(
                                 title = stringResource(R.string.settings_close_notes_on_insert),
                                 checked = settings.closeNotesPopupOnInsert,
                                 onCheckedChange = onCloseNotesOnInsertChange
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_show_candidate_indicator),
+                                checked = settings.showExclusiveCandidateIndicator,
+                                onCheckedChange = onShowCandidateIndicatorChange
                             )
                         }
                     }

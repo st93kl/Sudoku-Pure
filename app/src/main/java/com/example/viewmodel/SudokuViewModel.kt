@@ -85,6 +85,53 @@ data class GameUiState(
             return (1..9).associateWith { d -> (9 - counts[d]).coerceAtLeast(0) }
         }
 
+    /**
+     * For each digit 1..9, returns how many 3x3 boxes still need either a placed digit
+     * or user-placed candidate notes covering the box's open cells / pointing line.
+     */
+    val unnotedBoxCounts: Map<Int, Int>
+        get() {
+            val result = HashMap<Int, Int>(9)
+            for (d in 1..9) {
+                var uncovered = 0
+                for (box in 0 until 9) {
+                    val boxRowStart = (box / 3) * 3
+                    val boxColStart = (box % 3) * 3
+                    var hasPlaced = false
+                    val openCells = mutableListOf<Int>()
+                    val notedCells = mutableListOf<Int>()
+                    for (dr in 0 until 3) {
+                        for (dc in 0 until 3) {
+                            val idx = BoardUtils.indexOf(boxRowStart + dr, boxColStart + dc)
+                            val v = currentBoard[idx]
+                            if (v == d) {
+                                hasPlaced = true
+                                break
+                            }
+                            if (v == 0) {
+                                val blockedByPeer = BoardUtils.peersOf(idx).any { currentBoard[it] == d }
+                                if (!blockedByPeer) openCells.add(idx)
+                                if (d in userNotes[idx]) notedCells.add(idx)
+                            }
+                        }
+                        if (hasPlaced) break
+                    }
+                    if (!hasPlaced) {
+                        val allOpenNoted = openCells.isNotEmpty() && openCells.all { it in notedCells }
+                        val isPointingLine = notedCells.size >= 2 && (
+                            notedCells.map { BoardUtils.rowOf(it) }.distinct().size == 1 ||
+                                notedCells.map { BoardUtils.colOf(it) }.distinct().size == 1
+                            )
+                        if (!allOpenNoted && !isPointingLine) {
+                            uncovered++
+                        }
+                    }
+                }
+                result[d] = uncovered
+            }
+            return result
+        }
+
     val selectedCage: KillerCage?
         get() {
             val p = puzzle ?: return null
@@ -669,6 +716,7 @@ class SudokuViewModel(
     fun setMistakeLimitEnabled(enabled: Boolean) = viewModelScope.launch { repository.preferences.setMistakeLimitEnabled(enabled) }
     fun setShowTimer(enabled: Boolean) = viewModelScope.launch { repository.preferences.setShowTimer(enabled) }
     fun setCloseNotesPopupOnInsert(enabled: Boolean) = viewModelScope.launch { repository.preferences.setCloseNotesPopupOnInsert(enabled) }
+    fun setShowExclusiveCandidateIndicator(enabled: Boolean) = viewModelScope.launch { repository.preferences.setShowExclusiveCandidateIndicator(enabled) }
     fun recordTechniquePractice(lessonId: String) = viewModelScope.launch { repository.preferences.incrementTechniqueMastery(lessonId) }
 
     private fun applyDigitToCell(cell: Int, digit: Int, forceDigitPlacement: Boolean = false) {

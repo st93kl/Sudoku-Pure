@@ -226,7 +226,8 @@ fun PureSudokuApp() {
                                 onInstantMistakeChange = viewModel::setInstantMistakeCheck,
                                 onMistakeLimitChange = viewModel::setMistakeLimitEnabled,
                                 onShowTimerChange = viewModel::setShowTimer,
-                                onCloseNotesOnInsertChange = viewModel::setCloseNotesPopupOnInsert
+                                onCloseNotesOnInsertChange = viewModel::setCloseNotesPopupOnInsert,
+                                onShowCandidateIndicatorChange = viewModel::setShowExclusiveCandidateIndicator
                             )
                         }
 

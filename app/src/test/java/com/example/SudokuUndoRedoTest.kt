@@ -309,4 +309,38 @@ class SudokuUndoRedoTest {
         assertEquals(solutionDigit, vm.gameState.value.currentBoard[emptyCell])
         assertTrue(vm.gameState.value.notes[emptyCell].isEmpty())
     }
+
+    @Test
+    fun unnotedBoxCountsTracksOnlyUserPlacedExclusiveNotes() {
+        val (vm, _) = createViewModelWithSeededGame()
+        val puzzle = vm.gameState.value.puzzle!!
+
+        // Find a box that does not yet have digit 1 placed, and has >= 2 empty cells in the same row
+        val box = (0 until 9).first { b ->
+            val r0 = (b / 3) * 3
+            val c0 = (b % 3) * 3
+            val cells = (0 until 3).flatMap { dr -> (0 until 3).map { dc -> BoardUtils.indexOf(r0 + dr, c0 + dc) } }
+            cells.none { puzzle.initialBoard[it] == 1 }
+        }
+        val initialUncovered = vm.gameState.value.unnotedBoxCounts[1]!!
+
+        // Turning Auto Notes ON must NOT change unnotedBoxCounts (user-placed only)
+        vm.autoFillNotes()
+        assertEquals(initialUncovered, vm.gameState.value.unnotedBoxCounts[1])
+        vm.autoFillNotes()
+
+        // Add user notes for digit 1 in two cells in the same row of that box -> pointing pair covers the box
+        val r0 = (box / 3) * 3
+        val c0 = (box % 3) * 3
+        val sameRowEmpty = (0 until 3).flatMap { dr ->
+            val rowCells = (0 until 3).map { dc -> BoardUtils.indexOf(r0 + dr, c0 + dc) }
+                .filter { puzzle.initialBoard[it] == 0 }
+            if (rowCells.size >= 2) rowCells else emptyList()
+        }.take(2)
+        if (sameRowEmpty.size == 2) {
+            vm.toggleNoteInCell(sameRowEmpty[0], 1)
+            vm.toggleNoteInCell(sameRowEmpty[1], 1)
+            assertEquals(initialUncovered - 1, vm.gameState.value.unnotedBoxCounts[1])
+        }
+    }
 }

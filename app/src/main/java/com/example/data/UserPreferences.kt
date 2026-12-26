@@ -27,6 +27,7 @@ data class UserSettings(
     val mistakeLimitEnabled: Boolean = true,
     val showTimer: Boolean = true,
     val closeNotesPopupOnInsert: Boolean = false,
+    val showExclusiveCandidateIndicator: Boolean = false,
     val techniqueMastery: Map<String, Int> = emptyMap()
 )
 
@@ -44,6 +45,7 @@ class UserPreferencesRepository(context: Context) {
         val MISTAKE_LIMIT = booleanPreferencesKey("mistake_limit")
         val SHOW_TIMER = booleanPreferencesKey("show_timer")
         val CLOSE_NOTES_POPUP_ON_INSERT = booleanPreferencesKey("close_notes_popup_on_insert")
+        val SHOW_EXCLUSIVE_CANDIDATE_INDICATOR = booleanPreferencesKey("show_exclusive_candidate_indicator")
         val TECHNIQUE_MASTERY = stringPreferencesKey("technique_mastery")
     }
 
@@ -59,6 +61,7 @@ class UserPreferencesRepository(context: Context) {
             mistakeLimitEnabled = prefs[Keys.MISTAKE_LIMIT] ?: true,
             showTimer = prefs[Keys.SHOW_TIMER] ?: true,
             closeNotesPopupOnInsert = prefs[Keys.CLOSE_NOTES_POPUP_ON_INSERT] ?: false,
+            showExclusiveCandidateIndicator = prefs[Keys.SHOW_EXCLUSIVE_CANDIDATE_INDICATOR] ?: false,
             techniqueMastery = deserializeMastery(prefs[Keys.TECHNIQUE_MASTERY])
         )
     }
@@ -101,6 +104,10 @@ class UserPreferencesRepository(context: Context) {
 
     suspend fun setCloseNotesPopupOnInsert(enabled: Boolean) {
         dataStore.edit { it[Keys.CLOSE_NOTES_POPUP_ON_INSERT] = enabled }
+    }
+
+    suspend fun setShowExclusiveCandidateIndicator(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_EXCLUSIVE_CANDIDATE_INDICATOR] = enabled }
     }
 
     suspend fun incrementTechniqueMastery(lessonId: String) {

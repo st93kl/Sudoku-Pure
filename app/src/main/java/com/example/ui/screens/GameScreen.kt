@@ -276,7 +276,9 @@ fun GameScreen(
 
                         NumberKeypad(
                             remainingCounts = state.remainingCounts,
+                            unnotedBoxCounts = state.unnotedBoxCounts,
                             showRemaining = settings.showRemainingCounts,
+                            showExclusiveIndicator = settings.showExclusiveCandidateIndicator,
                             pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
                             isNotesMode = state.isNotesMode,
                             compactGrid = true,
@@ -379,7 +381,9 @@ fun GameScreen(
 
                         NumberKeypad(
                             remainingCounts = state.remainingCounts,
+                            unnotedBoxCounts = state.unnotedBoxCounts,
                             showRemaining = settings.showRemainingCounts,
+                            showExclusiveIndicator = settings.showExclusiveCandidateIndicator,
                             pinnedDigit = if (state.isPinMode) state.pinnedDigit else null,
                             isNotesMode = state.isNotesMode,
                             compactGrid = false,
@@ -1030,7 +1034,9 @@ private fun ToolActionButton(
 @Composable
 private fun NumberKeypad(
     remainingCounts: Map<Int, Int>,
+    unnotedBoxCounts: Map<Int, Int>,
     showRemaining: Boolean,
+    showExclusiveIndicator: Boolean,
     pinnedDigit: Int?,
     isNotesMode: Boolean,
     compactGrid: Boolean = false,
@@ -1039,6 +1045,7 @@ private fun NumberKeypad(
 ) {
     val digitKey: @Composable (Int, Modifier) -> Unit = { digit, keyModifier ->
         val remaining = remainingCounts[digit] ?: 0
+        val unnotedBoxes = unnotedBoxCounts[digit] ?: 9
         val isCompleted = remaining == 0
         val isPinned = pinnedDigit == digit
         val bgColor = when {
@@ -1051,6 +1058,13 @@ private fun NumberKeypad(
             isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             isNotesMode -> MaterialTheme.colorScheme.secondary
             else -> MaterialTheme.colorScheme.primary
+        }
+        val indicatorColor = if (isPinned) {
+            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                alpha = if (isCompleted) 0.45f else 0.78f
+            )
         }
 
         Surface(
@@ -1070,26 +1084,36 @@ private fun NumberKeypad(
                 )
                 .testTag("keypad_digit_$digit")
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = digit.toString(),
-                    style = (if (compactGrid) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
-                        .copy(fontWeight = FontWeight.Bold),
-                    color = digitColor
-                )
-                if (showRemaining) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (showExclusiveIndicator && !isCompleted) {
                     Text(
-                        text = if (isCompleted) "✓" else remaining.toString(),
+                        text = if (unnotedBoxes == 0) "✓" else unnotedBoxes.toString(),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        color = if (isPinned) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = if (isCompleted) 0.45f else 0.78f
-                        )
+                        color = indicatorColor,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 3.dp, end = 5.dp)
+                            .testTag("keypad_exclusive_$digit")
                     )
+                }
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = digit.toString(),
+                        style = (if (compactGrid) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
+                            .copy(fontWeight = FontWeight.Bold),
+                        color = digitColor
+                    )
+                    if (showRemaining) {
+                        Text(
+                            text = if (isCompleted) "✓" else remaining.toString(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = indicatorColor
+                        )
+                    }
                 }
             }
         }
