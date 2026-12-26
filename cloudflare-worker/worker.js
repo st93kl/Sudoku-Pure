@@ -118,14 +118,24 @@ async function verifyAccessJwt(request, env) {
 }
 
 async function syncReleases(env) {
-  const res = await fetch(GITHUB_RELEASES_URL, {
-    headers: {
-      "User-Agent": "sudoku-pure-installs-worker",
-      "Accept": "application/vnd.github+json"
-    }
-  });
+  const headers = {
+    "User-Agent": "sudoku-pure-installs-worker",
+    "Accept": "application/vnd.github+json"
+  };
+  if (env.GITHUB_TOKEN) {
+    headers["Authorization"] = `Bearer ${env.GITHUB_TOKEN}`;
+  }
+
+  const res = await fetch(GITHUB_RELEASES_URL, { headers });
   if (!res.ok) {
-    throw new Error(`GitHub API error: ${res.status}`);
+    let detail = "";
+    try {
+      const errBody = await res.json();
+      if (errBody?.message) detail = ` (${errBody.message})`;
+    } catch {
+      // ignore non-JSON error bodies
+    }
+    throw new Error(`GitHub API error: ${res.status}${detail}`);
   }
   const rawReleases = await res.json();
   const releases = (rawReleases || [])
@@ -269,7 +279,18 @@ function buildTrendChartSvg(history) {
   `;
 }
 
-function renderDashboard(snapshot, history) {
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderDashboard(snapshot, history, refreshError = "") {
+  const bannerHtml = refreshError
+    ? `<div class="banner">Refresh failed: ${escapeHtml(refreshError)}. Showing cached data.</div>`
+    : "";
   const rowsHtml = (snapshot.releases || [])
     .map((r, i) => `
       <tr>
@@ -312,10 +333,12 @@ function renderDashboard(snapshot, history) {
     .muted { color: #94a3b8; }
     .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #1e293b; color: #cbd5e1; font-weight: 600; font-size: 12px; }
     .tag-latest { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+    .banner { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); color: #fcd34d; border-radius: 10px; padding: 10px 14px; font-size: 13px; }
   </style>
 </head>
 <body>
   <div class="wrap">
+    ${bannerHtml}
     <div class="header">
       <div>
         <h1>Sudoku Pure · Release Stats</h1>
@@ -393,8 +416,13 @@ export default {
       const url = new URL(request.url);
 
       if (request.method === "POST" && url.pathname === "/refresh") {
-        await syncReleases(env);
-        return Response.redirect(`${url.origin}/`, 303);
+        try {
+          await syncReleases(env);
+          return Response.redirect(`${url.origin}/`, 303);
+        } catch (err) {
+          const msg = encodeURIComponent(err?.message || String(err));
+          return Response.redirect(`${url.origin}/?refresh_error=${msg}`, 303);
+        }
       }
 
       let snapshot = await env.INSTALLS.get(KV_LATEST_KEY, "json");
@@ -411,7 +439,7 @@ export default {
       }
 
       if (request.method === "GET" && url.pathname === "/") {
-        return renderDashboard(snapshot, history);
+        return renderDashboard(snapshot, history, url.searchParams.get("refresh_error") || "");
       }
 
       return new Response("Not Found", { status: 404 });
